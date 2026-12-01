@@ -14,7 +14,8 @@ html,body{margin:0;height:100%;background:#0f1115;color:#f3f0e6;font-family:syst
 .bar{width:180px;height:4px;background:#2a2d36;border-radius:2px;overflow:hidden}
 .bar i{display:block;width:40%;height:100%;background:#d8b04a;animation:m 1.1s infinite ease-in-out}
 @keyframes m{0%{margin-left:-40%}100%{margin-left:100%}}
-</style></head><body>
+</style><link rel="apple-touch-icon" href="icon-180.png">
+</head><body>
 <div id="gate"><b>SAMURAI NYUMON</b><div class="bar" id="bar"><i></i></div><p id="msg"></p><small id="sub"></small></div>
 <script>
 /* SAMURAI NYUMON の入口（中身は入っていない）— 2026-11-30
@@ -85,31 +86,48 @@ html,body{margin:0;height:100%;background:#0f1115;color:#f3f0e6;font-family:syst
     document.open(); document.write(html); document.close();
   }
 
+  // 受け口に聞く。check=true は「版だけ」（軽い）、false は「丸ごと」（約3MB）
+  function ask(have, check, wait) {
+    var ctl = ('AbortController' in window) ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, wait);
+    var body = { action: 'training_app', s: s, k: k, have: have };
+    if (check) body.check = true;
+    var opt = { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) };
+    if (ctl) opt.signal = ctl.signal;
+    return fetch(ENDPOINT, opt).then(function (r) { return r.json(); })
+      .then(function (j) { clearTimeout(timer); return j; }, function (e) { clearTimeout(timer); throw e; });
+  }
+  function bad(j) { return j && (j.error === 'BAD_KEY' || j.error === 'NOT_ACTIVE' || j.error === 'INVALID_STAFF'); }
+  function refuse(j) {
+    if (fromUrl && j.error === 'BAD_KEY') return show('badkey', true);   // こわれたリンク。端末に覚えている正しい鍵と中身は消さない
+    return forget().then(function () { show('badkey', true); });
+  }
+  function full(j) { return j && j.ok && typeof j.html === 'string' && j.html.length > 1000; }
+
   cached().then(function (old) {
     if (fromUrl && ls('st-key-' + s)) old = null;   // 端末の鍵と違う鍵のリンク → 確かめが済むまで、覚えた分では開かない
-    var have = old ? (ls('st-gate-v-' + s) || '') : '';
-    var ctl = ('AbortController' in window) ? new AbortController() : null;
-    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, old ? WAIT_WITH_OLD : WAIT_FIRST);
-    var opt = { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'training_app', s: s, k: k, have: have }) };
-    if (ctl) opt.signal = ctl.signal;
-    return fetch(ENDPOINT, opt)
-      .then(function (r) { return r.json(); })
-      .then(function (j) {
-        clearTimeout(timer);
-        if (j && j.ok && j.same && old) { accept(); return run(old); }
-        if (j && j.ok && typeof j.html === 'string' && j.html.length > 1000) { accept(); return remember(j.html, j.v).then(function () { run(j.html); }); }
-        if (j && (j.error === 'BAD_KEY' || j.error === 'NOT_ACTIVE' || j.error === 'INVALID_STAFF')) {
-          if (fromUrl && j.error === 'BAD_KEY') return show('badkey', true);   // こわれたリンク。端末に覚えている正しい鍵と中身は消さない
-          return forget().then(function () { show('badkey', true); });
-        }
-        if (old) return run(old);          // 受け口の都合（混雑など）→ 覚えた分で開く
+    if (!old) {                            // はじめて（覚えた分が無い）→ 丸ごと受け取る
+      return ask('', false, WAIT_FIRST).then(function (j) {
+        if (full(j)) { accept(); return remember(j.html, j.v).then(function () { run(j.html); }); }
+        if (bad(j)) return refuse(j);
         show('later', true);
-      })
-      .catch(function () {
-        clearTimeout(timer);
-        if (old) return run(old);
-        show(navigator.onLine === false ? 'offline' : 'later', true);
-      });
+      }).catch(function () { show(navigator.onLine === false ? 'offline' : 'later', true); });
+    }
+    // 覚えた分がある → 先に「版だけ」聞く（8秒まで）。同じならすぐ開く。違うときだけ、時間をかけて新しい版を受け取る
+    // （2026-12-01：前は丸ごとの受け取りも 8秒で切っていたので、新しい版が端末に入らなかった）
+    return ask(ls('st-gate-v-' + s) || '', true, WAIT_WITH_OLD).then(function (j) {
+      if (j && j.ok && j.same) { accept(); return run(old); }
+      if (bad(j)) return refuse(j);
+      if (full(j)) { accept(); return remember(j.html, j.v).then(function () { run(j.html); }); }   // 受け口が古い版のとき（版だけ、を知らない）
+      if (j && j.ok && j.same === false) {
+        accept();
+        return ask('', false, WAIT_FIRST).then(function (n) {
+          if (full(n)) return remember(n.html, n.v).then(function () { run(n.html); });
+          run(old);                        // 受け取れなければ、覚えた分で開く（次に開いたとき、また試す）
+        }).catch(function () { run(old); });
+      }
+      run(old);                            // 受け口の都合（混雑など）→ 覚えた分で開く
+    }).catch(function () { run(old); });
   });
 })();
 </script></body></html>
