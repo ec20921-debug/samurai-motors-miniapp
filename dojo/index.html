@@ -84,10 +84,26 @@ html,body{margin:0;height:100%;background:#0f1115;color:#f3f0e6;font-family:syst
     return caches.open(CACHE).then(function (c) { return c.delete(req); }).catch(function () {});
   }
   function accept() { ls('st-gate-s', s); ls('st-key-' + s, k); }   // 受け口が「合っている」と返してから覚える
+  /* SM-SKIN:BEGIN */
+  // 見た目の手直し（2026-12-07・Daisuke 指示）。色・文・動きは変えず、大きさ・余白・線の強さだけ。正本＝Day1 output/2026-12-07_training_skin/skin.css
+  // アプリ本体は変えない。表示する直前に足す（端末に覚えた分にも効く）。アドレスに skin=0 を付けると足さない（見比べ用）
+  var SKIN = ".logo{min-height:0;padding:10px 14px} .logo img{max-height:72px} nav.tab button{min-height:58px;padding:7px 2px 5px} nav.tab rt{display:none} nav.tab button .jp,nav.tab button .jp:has(ruby){font-size:10.5px;line-height:1.35} body{padding-bottom:100px} .card{border-width:1px;border-color:color-mix(in srgb,var(--brass) 55%,transparent)} .card h2{margin:2px 0 0;font-size:22px;line-height:1.5;text-wrap:pretty} .card h2 + .jp,.card h2 .jp{margin-top:2px} .status{border:0;padding:0;font-size:10px;opacity:.5} .photo:not(.has-img){aspect-ratio:auto;min-height:60px;background:transparent;border:1.5px dashed var(--brass)} .today rt,.big rt{color:var(--on-gold);opacity:.75} .today .t,.today .t *{color:var(--on-gold)} .today .sub2{opacity:.9} .today .sub2{opacity:1;font-size:13px;line-height:1.6} .today .sub2 .km-only{display:block;font-family:var(--f-km);font-weight:600} .logo.dojo{min-height:0;padding:10px 14px} .logo.dojo img{max-height:96px}";
+  function skin(html) {
+    try {
+      if (/[?&]skin=0(&|$)/.test(location.search)) return html;
+      var tag = '<style id="sm-skin">' + SKIN + '</style>';
+      var i = html.indexOf('</style>');
+      if (i >= 0) return html.slice(0, i + 8) + tag + html.slice(i + 8);
+      i = html.indexOf('</head>');
+      if (i >= 0) return html.slice(0, i) + tag + html.slice(i);
+    } catch (e) {}
+    return html;
+  }
+  /* SM-SKIN:END */
   var started = false;
   function run(html) {
     if (started) return; started = true;
-    document.open(); document.write(html); document.close();
+    document.open(); document.write(skin(html)); document.close();
   }
 
   // 受け口に聞く。check=true は「版だけ」（軽い）、false は「丸ごと」（約3MB）
