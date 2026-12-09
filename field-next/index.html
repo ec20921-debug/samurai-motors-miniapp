@@ -1,0 +1,2537 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<title>Samurai Motors 現場</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Samurai TEST">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://script.google.com/" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com/" crossorigin>
+<!-- Telegram から開いたときだけ initData が入る。ホーム画面アプリでは読み込めなくても動く -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="../tg-auth.js"></script>
+<script src="outbox.js"></script>
+<style>
+/* ═══════════════════════════════════════════════════════════════
+   Samurai Motors 現場アプリ v2（本番・2026-10-08〜）
+   試作 field-app-preview.html の見た目を移植。今日タブ＋施工フローのみ（営業・経費・日報は Phase C）
+   設計: Vault/04_Projects/Samurai/04_Businesses/Motors/FieldApp_v2_Production_Plan_v0.2.md
+   1. 画面は「次に何をするか」を1つだけ示す  2. クメール語が主・日本語は管理者の切替
+   3. 主ボタンは画面下・大きく  4. 写真は1枚ずつガイド  5. 記録は作業の副産物として残る
+   6. 圏外でも止まらない: 端末に保存 → 電波が戻れば送る（outbox.js）
+   ═══════════════════════════════════════════════════════════════ */
+:root {
+  --bg:#f2f4f7; --card:#fff; --band:#e6eaf0; --line:#cfd6df;
+  --text:#141922; --sub:#4d5765; --faint:#98a2b3;
+  --gold:#8a6a1f; --gold-bg:#f6efdc;
+  --blue:#1d4ed8; --blue-bg:#e8eefc;
+  --green:#15803d; --green-bg:#e6f4ea;
+  --red:#b42318; --red-bg:#fbeae7;
+  --amber:#8a5a00; --amber-bg:#fdf3df;
+  --r:14px;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font-family:'Noto Sans Khmer','Khmer OS','Khmer Sangam MN',system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:17px;line-height:1.5;padding-top:env(safe-area-inset-top,0px)}
+body[data-lang="ja"]{font-family:system-ui,'Hiragino Sans','Noto Sans JP',sans-serif;font-size:16px}
+button{font-family:inherit;font-size:inherit;color:inherit;border:none;background:none;cursor:pointer}
+button:disabled{cursor:default}
+input,select,textarea{font-family:inherit;font-size:18px;color:var(--text)}
+.num,.latin{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-variant-numeric:tabular-nums}
+[hidden]{display:none !important}
+
+/* ── ヘッダー ── */
+.head{position:sticky;top:0;z-index:50;background:#fff;border-bottom:1px solid var(--line);padding:8px 12px;display:flex;align-items:center;gap:10px;min-height:58px}
+.head img{width:36px;height:36px;border-radius:9px;object-fit:contain}
+.head .brand{font-family:system-ui,sans-serif;font-size:10px;letter-spacing:.18em;font-weight:700;color:var(--gold)}
+.head .ttl{font-size:17px;font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.head .sub{font-size:13px;color:var(--sub)}
+.head .sp{flex:1;min-width:0}
+.pill{border:1.5px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:700;min-height:38px;display:inline-flex;align-items:center;gap:6px;background:#fff;white-space:nowrap}
+.langseg{display:inline-flex;border:1.5px solid var(--line);border-radius:999px;overflow:hidden;background:#fff;flex:none}
+.langseg button{padding:6px 9px;font-size:13px;font-weight:700;min-height:38px;white-space:nowrap;color:var(--sub);background:transparent}
+.langseg button.on{background:var(--gold-bg);color:var(--gold)}
+.pill.q{border-color:var(--amber);color:var(--amber);background:var(--amber-bg)}
+.pill.r{border-color:var(--red);color:var(--red);background:var(--red-bg)}
+.pill.ok{border-color:var(--green);color:var(--green);background:var(--green-bg)}
+.iconbtn{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);display:grid;place-items:center;background:#fff;font-size:22px;flex:none}
+.stepdots{display:flex;gap:5px}
+.stepdots i{width:10px;height:10px;border-radius:50%;background:#d3d9e2}
+.stepdots i.done{background:var(--green)} .stepdots i.now{background:var(--blue);transform:scale(1.25)}
+
+main{max-width:520px;width:100%;min-width:0;margin:0 auto;padding:12px 12px calc(24px + env(safe-area-inset-bottom,0px));display:grid;gap:12px;align-content:start}
+main.flow{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
+
+/* ── 帯（送信状態・お知らせ） ── */
+.strip{border-radius:12px;padding:12px 14px;font-size:15px;font-weight:700;display:flex;align-items:center;gap:10px}
+.strip .grow{flex:1;min-width:0}
+.strip button{flex:none;border-radius:10px;padding:8px 12px;font-weight:700;font-size:14px;background:#fff;border:1.5px solid currentColor}
+.strip.warn{background:var(--amber-bg);color:var(--amber)}
+.strip.err{background:var(--red-bg);color:var(--red)}
+.strip.info{background:var(--blue-bg);color:var(--blue)}
+.strip.ok{background:var(--green-bg);color:var(--green)}
+.strip.sendbn{font-size:17px;padding:16px 14px;margin-bottom:10px}
+
+/* ── 共通部品 ── */
+.card{background:var(--card);border:1px solid #dce2ea;border-radius:var(--r);overflow:hidden;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.band{background:#eef1f5;padding:10px 14px;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
+.band .r{margin-left:auto;font-weight:700;color:var(--sub);font-size:14px}
+.body{padding:14px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.body>*,.row2>*,.row3>*,.cam>*,.svc>*,.acts>*{min-width:0}
+.note{font-size:14px;color:var(--sub);line-height:1.55}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;border-radius:999px;padding:3px 9px;background:var(--band);color:var(--text);white-space:nowrap;font-family:system-ui,sans-serif}
+.chip.menu{background:var(--blue-bg);color:var(--blue)}
+.chip.ok{background:var(--green-bg);color:var(--green)}
+.chip.warn{background:var(--amber-bg);color:var(--amber)}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+
+.btn{width:100%;min-height:64px;border-radius:14px;padding:10px 16px;font-size:19px;font-weight:700;color:#fff;background:var(--blue);display:grid;place-items:center;gap:0;line-height:1.25;transition:transform .1s,filter .1s}
+.btn small{font-size:13px;font-weight:600;opacity:.92}
+.btn:active{transform:scale(.985);filter:brightness(.93)}
+.btn.green{background:var(--green)} .btn.red{background:var(--red)} .btn.gold{background:var(--gold)}
+.btn.ghost{background:#fff;color:var(--text);border:2px solid #b9c3cf}
+.btn.sm{min-height:50px;font-size:16px;border-radius:12px}
+.btn.mini{min-height:52px;font-size:15px;font-weight:700;color:var(--sub)}
+.btn.mini small{display:block;font-weight:500}
+.btn:disabled{background:#eef1f5;color:#5d6878;border:2px dashed #aab4c2}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.row1{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+
+.opt{position:relative;border:2px solid var(--line);border-radius:14px;background:#fff;min-height:64px;padding:10px 12px;display:flex;align-items:center;gap:12px;text-align:left;width:100%;font-weight:700;font-size:17px;line-height:1.25}
+.opt .ic{font-size:26px;width:36px;text-align:center;flex:none}
+.opt small{display:block;font-size:13px;font-weight:500;color:var(--sub)}
+.opt.on{border-color:var(--blue);background:var(--blue-bg);color:var(--blue)}
+.opt.on.g{border-color:var(--green);background:var(--green-bg);color:var(--green)}
+.opt.on.r{border-color:var(--red);background:var(--red-bg);color:var(--red)}
+.opt.on.gold{border-color:var(--gold);background:var(--gold-bg);color:var(--gold)}
+.opt .tick{margin-left:auto;font-size:20px}
+.opt.center{justify-content:center;text-align:center;flex-direction:column;gap:4px;padding:12px 8px}
+.opt.center .ic{width:auto}
+
+/* ── 下部タブ（試作と同じ） ── */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);display:grid;grid-template-columns:repeat(2,1fr)}
+.tabs[hidden]{display:none}
+.tabs.three{grid-template-columns:repeat(3,1fr)}
+.tabs.four{grid-template-columns:repeat(4,1fr)}
+.tabs.five{grid-template-columns:repeat(5,1fr)}
+.tabs.five .tab{font-size:12px}
+.tab[hidden]{display:none}
+/* SCOUT タブ: 営業アプリ（../saleslog-internal.html）を同じ画面の中で開く（2026-10-25・アイコンを1つにするため） */
+.scout-wrap{position:fixed;left:0;right:0;top:0;bottom:calc(66px + env(safe-area-inset-bottom,0px));z-index:30;background:#fff;padding-top:env(safe-area-inset-top,0px);display:flex;flex-direction:column}
+.scout-wrap[hidden]{display:none}
+.scout-wrap iframe{flex:1;width:100%;border:0;display:block;min-height:0}
+/* 営業（SCOUT）の入口は右上の小さいボタン（2026-12-09・下のタブは 作業・出退勤・経費・在庫 の4つ） */
+.iconbtn.hscout{width:38px;height:38px;border-radius:10px;color:var(--sub)}
+.iconbtn.hscout svg{width:20px;height:20px}
+/* おそうじ（2026-12-07）: 出退勤タブのカードから、おそうじアプリを同じ画面の中で開く（アイコンを1つ減らすため） */
+.osj-wrap{position:fixed;left:0;right:0;top:0;bottom:calc(66px + env(safe-area-inset-bottom,0px));z-index:30;background:#f3f4f6;padding-top:env(safe-area-inset-top,0px);display:flex;flex-direction:column}
+.osj-wrap[hidden]{display:none}
+.osj-wrap .osj-back,.scout-wrap .osj-back{flex:none;align-self:flex-start;margin:6px 10px;padding:8px 14px;min-height:44px;border:1px solid #c9d1dc;border-radius:999px;background:#fff;font-size:15px;font-weight:700;color:#1d2733}
+.osj-wrap iframe{flex:1;width:100%;border:0;display:block;min-height:0}
+.osj-card{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:16px;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.osj-card .osj-ico{font-size:30px;line-height:1;flex:none}
+.osj-card .osj-t{flex:1;min-width:0;font-size:17px;font-weight:700;line-height:1.5}
+.osj-card .osj-n{flex:none;font-size:22px;font-weight:700}
+.osj-card .osj-n.done{color:#1f9d55}
+/* 朝の順番と、今日のおそうじ当番（2026-12-09） */
+.flowline{background:var(--gold-bg);color:var(--gold);border-radius:12px;padding:10px 14px;font-size:15px;font-weight:700;line-height:1.6}
+.duty .body{gap:8px}
+.duty .opt .no{flex:none;min-width:44px;padding:0 6px;height:44px;border-radius:10px;background:var(--band);display:grid;place-items:center;font-size:15px;font-weight:700;font-family:system-ui,sans-serif}
+.duty .opt.fin{border-color:var(--green);background:var(--green-bg);color:var(--green)}
+.duty .more{min-height:48px;border:2px dashed #b9c3cf;border-radius:12px;font-size:15px;font-weight:700;color:var(--sub);width:100%}
+.tab{height:66px;display:grid;place-items:center;align-content:center;gap:3px;color:#5d6878;position:relative;font-size:13px;font-weight:700;line-height:1.15}
+.tab svg{width:26px;height:26px}
+.tab[aria-selected="true"]{color:var(--blue);background:var(--blue-bg)}
+.tab[aria-selected="true"]::before{content:"";position:absolute;top:0;left:22%;right:22%;height:3px;border-radius:0 0 3px 3px;background:var(--blue)}
+main.tabbed{padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+/* ── 経費（試作と同じ） ── */
+.receipt{position:relative;aspect-ratio:16/9;border-radius:14px;border:2px dashed #b8c2cf;background:#f7f9fb;display:grid;place-items:center;align-content:center;gap:6px;color:var(--sub);font-weight:700;overflow:hidden}
+.receipt img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.receipt input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
+.receipt .ic{font-size:40px;line-height:1}
+.receipt.has{border-style:solid;border-color:var(--green)}
+.big-amt{display:flex;align-items:center;gap:8px}
+.big-amt input{flex:1;width:1px;min-width:0;min-height:64px;font-size:34px;font-weight:700;text-align:right;border:2px solid var(--line);border-radius:14px;padding:0 14px;background:#fff;font-family:'Noto Sans JP',sans-serif}
+.big-amt span{font-size:30px;font-weight:700}
+.items{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.item{border:2px solid var(--line);border-radius:14px;background:#fff;min-height:84px;padding:8px 4px;display:grid;place-items:center;align-content:center;gap:4px;text-align:center;line-height:1.2}
+.item .ic{font-size:30px;line-height:1}
+.item .nm{font-size:15px;font-weight:700;line-height:1.3}
+.item.on{border-color:var(--blue);background:var(--blue-bg);color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.item-ex{background:var(--band);border-radius:10px;padding:10px 12px;font-size:14px;color:var(--text);line-height:1.5}
+.memo-in{width:100%;min-height:52px;border:2px solid var(--amber);border-radius:12px;padding:10px 12px;font-size:17px;background:#fff}
+.exp-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #e7ebf1;font-size:15px}
+.exp-row:last-child{border-bottom:0}
+/* 在庫タブ（棚卸し・2026-12-08） */
+.inv-row{display:grid;grid-template-columns:52px 1fr;gap:10px;padding:12px 0;border-bottom:1px solid #e7ebf1}
+.inv-row:last-child{border-bottom:0}
+.inv-ph{width:52px;height:52px;border-radius:10px;background:#eef1f5;display:grid;place-items:center;font-size:24px;overflow:hidden}
+.inv-ph img{width:100%;height:100%;object-fit:cover}
+.inv-nm{font-weight:700;line-height:1.3}
+.inv-sub{font-size:13px;color:var(--sub);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.inv-pill{font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px}
+.inv-pill.low{color:var(--red);background:var(--red-bg)} .inv-pill.ok{color:var(--green);background:var(--green-bg)} .inv-pill.no{color:var(--sub);background:#eef1f5}
+.inv-ctl{display:flex;gap:8px;align-items:center;margin-top:8px}
+.inv-ctl button{width:52px;height:52px;border-radius:12px;border:2px solid #b9c3cf;background:#fff;font-size:26px;font-weight:700;line-height:1}
+.inv-ctl input{width:96px;height:52px;border:2px solid #b9c3cf;border-radius:12px;font-size:24px;font-weight:700;text-align:center;background:#fff}
+.inv-ctl input.set{border-color:var(--blue);background:var(--blue-bg)}
+.inv-ctl .u{font-size:15px;color:var(--sub)}
+.inv-row.low .inv-ctl input.set{border-color:var(--red);background:var(--red-bg)}
+.exp-row b{font-size:17px;white-space:nowrap}
+
+/* ── 今日: 打刻ストリップ ── */
+.punch{display:flex;align-items:center;gap:12px;padding:12px 14px}
+.punch .clock{font-size:34px;font-weight:700;line-height:1}
+.punch .st{font-size:13px;font-weight:700;margin-top:4px;display:inline-flex;gap:6px;align-items:center}
+.punch .st i{width:9px;height:9px;border-radius:50%;background:#98a2b3;display:inline-block}
+.punch .st.work i{background:var(--green)}
+.punch button{margin-left:auto;min-height:60px;min-width:128px;border-radius:14px;color:#fff;font-weight:700;font-size:18px;padding:6px 14px;display:grid;place-items:center;line-height:1.2}
+.punch button.in{background:var(--green)} .punch button.out{background:var(--red)} .punch button:disabled{background:#b9c0ca}
+.fld textarea{font-size:16px;font-family:inherit}
+
+/* ── 今日: 次の予定 ── */
+.next{border:2px solid var(--blue)}
+.next .body{gap:10px}
+.next .when{display:flex;align-items:baseline;gap:10px}
+.next .when .t{font-size:44px;font-weight:700;line-height:1}
+.next .when .in{font-size:14px;color:var(--sub);font-weight:600}
+.next .name{font-size:22px;font-weight:700;line-height:1.2}
+.next .meta{display:grid;gap:3px;font-size:15px;color:var(--sub)}
+.next .meta b{color:var(--text)}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.act{border:2px solid var(--line);border-radius:12px;min-height:56px;display:grid;place-items:center;gap:1px;font-size:13px;font-weight:700;background:#fff;color:var(--text)}
+.act .ic{font-size:22px;line-height:1}
+.act.go{border-color:var(--blue);background:var(--blue-bg);color:var(--blue)}
+
+/* ── 今日: タイムライン ── */
+.tl{display:grid}
+.tl-item{display:grid;grid-template-columns:56px 18px minmax(0,1fr);gap:0 10px;align-items:stretch;min-height:64px;text-align:left;width:100%;padding:0;background:none}
+.tl-item .t{font-size:16px;font-weight:700;padding-top:12px;text-align:right}
+.tl-item .ln{position:relative}
+.tl-item .ln::before{content:"";position:absolute;left:8px;top:0;bottom:0;width:2px;background:#d3d9e2}
+.tl-item:first-child .ln::before{top:18px} .tl-item:last-child .ln::before{bottom:calc(100% - 18px)}
+.tl-item .ln i{position:absolute;left:3px;top:14px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid #98a2b3}
+.tl-item.now .ln i{border-color:var(--blue);background:var(--blue)}
+.tl-item.working .ln i{border-color:var(--amber);background:var(--amber)}
+.tl-item.done .ln i{border-color:var(--green);background:var(--green)}
+.tl-item.cal{cursor:default} .tl-item.cal .ln i{border-color:var(--amber);background:var(--amber-bg)}   /* カレンダーに手で入れた予定（見るだけ・2026-10-31） */
+.tl-item .c{border-bottom:1px solid #e7ebf1;padding:10px 4px 10px 0;display:grid;gap:3px}
+.tl-item:last-child .c{border-bottom:0}
+.tl-item .n{font-size:16px;font-weight:700}
+div.tl-item{cursor:pointer}
+.bkd{display:grid;gap:4px;margin-top:6px;font-size:15px;color:var(--sub)}
+.bkd>div,.next .meta>div{min-width:0;overflow-wrap:anywhere}
+.bkd b{color:var(--text)}
+.bkd .acts{margin-top:6px}
+.tl-item.done .n{color:var(--sub);text-decoration:line-through}
+.tl-item .s{font-size:14px;color:var(--sub)}
+
+/* ── 作業フロー ── */
+.jobhead{display:grid;gap:6px;padding:12px 14px}
+.jobhead .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;font-size:14px}
+.jobhead .g small{display:block;font-size:12px;color:var(--sub);font-weight:600}
+.jobhead .g b{font-size:15px;word-break:break-word}
+.chk{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #e7ebf1}
+.chk:last-child{border-bottom:0}
+.chk .l{display:flex;align-items:center;gap:12px;font-size:17px;font-weight:700}
+.chk .l .ic{font-size:26px;width:36px;text-align:center}
+.chk .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;min-width:140px}
+.chk .seg button{min-height:48px;border:2px solid var(--line);border-radius:10px;font-weight:700;font-size:15px;background:#fff;color:var(--sub)}
+.chk .seg button.ok.on{border-color:var(--green);background:var(--green-bg);color:var(--green)}
+.chk .seg button.ng.on{border-color:var(--red);background:var(--red-bg);color:var(--red)}
+.dmap{position:relative;width:100%;aspect-ratio:2/1;background:#f7f9fb;border:2px dashed #b8c2cf;border-radius:12px;overflow:hidden}
+.dmap svg{position:absolute;inset:0;width:100%;height:100%}
+.dmap .mk{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:var(--red);color:#fff;font-weight:700;font-size:14px;display:grid;place-items:center;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.25);font-family:system-ui,sans-serif}
+.dmg-list{display:grid;gap:8px}
+.dmg{display:grid;grid-template-columns:30px 72px minmax(0,1fr) 36px;gap:10px;align-items:center}
+.dmg .no{width:30px;height:30px;border-radius:50%;background:var(--red);color:#fff;font-weight:700;display:grid;place-items:center;font-family:system-ui,sans-serif}
+.dmg .ph{position:relative;width:72px;height:54px;border-radius:8px;overflow:hidden;border:2px dashed #b8c2cf;background:#f7f9fb;display:grid;place-items:center;font-size:22px}
+.dmg .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.dmg .ph input{position:absolute;inset:0;opacity:0}
+.dmg input.memo{width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;font-size:16px}
+.dmg .x{width:36px;height:36px;border-radius:10px;border:1.5px solid var(--line);color:var(--sub);font-size:18px}
+.cam{display:grid;gap:10px}
+.cam .frame{position:relative;aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:#1a1f28;display:grid;place-items:center}
+.cam .frame svg{width:72%;height:auto;color:#fff;opacity:.9}
+.cam .frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cam .frame .lbl{position:absolute;left:12px;bottom:10px;color:#fff;font-weight:700;font-size:20px;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.cam .frame .cnt{position:absolute;right:12px;top:10px;background:rgba(0,0,0,.55);color:#fff;border-radius:999px;padding:3px 10px;font-weight:700;font-size:14px;font-family:system-ui,sans-serif}
+.cam .frame .req{position:absolute;left:12px;top:10px;border-radius:8px;padding:2px 8px;font-size:12px;font-weight:700;background:var(--red);color:#fff}
+.cam .frame .req.opt{background:rgba(255,255,255,.85);color:var(--sub)}
+.cam .shoot{position:relative;min-height:72px;border-radius:14px;background:var(--blue);color:#fff;font-size:20px;font-weight:700;display:grid;place-items:center}
+.cam .shoot input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
+.cam .retake{position:relative;overflow:hidden;width:100%}
+.cam .retake input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
+.thumbs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.thumbs button{flex:none;width:72px;height:56px;border-radius:10px;overflow:hidden;border:2px solid #b9c3cf;background:#f7f9fb;position:relative;display:grid;place-items:center;font-size:13px;color:var(--text);font-weight:700;line-height:1.2}
+.thumbs button img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.thumbs button.now{border-color:var(--blue);box-shadow:inset 0 0 0 2px var(--blue)} .thumbs button.has{border-color:var(--green)}
+.thumbs button .k{position:absolute;right:2px;bottom:1px;background:var(--green);color:#fff;border-radius:50%;width:16px;height:16px;font-size:10px;display:grid;place-items:center}
+.timer{text-align:center;padding:14px}
+.timer .v{font-size:50px;font-weight:700;color:var(--green);line-height:1.05}
+.timer .l{font-size:14px;color:var(--sub)}
+.pz-now{margin-top:6px;font-size:15px;font-weight:700;color:var(--amber);background:var(--amber-bg);border-radius:10px;padding:6px 10px}
+.pz-dim{opacity:.5}
+.svc{display:grid;gap:8px}
+.svc .s{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;border:2px solid var(--line);border-radius:14px;padding:10px 14px;min-height:66px;text-align:left;width:100%;background:#fff}
+.svc .s .n{font-weight:700;font-size:17px;line-height:1.2}
+.svc .s .n small{display:block;font-size:12px;color:var(--sub);font-weight:600}
+.svc .s .t{font-size:18px;font-weight:700;color:var(--sub)}
+.svc .s.now{border-color:var(--green);background:var(--green-bg)} .svc .s.now .t{color:var(--green)}
+.svc .s.done{border-color:var(--green)} .svc .s.done .t{color:var(--green)}
+.svc .s.skip{opacity:.55}
+.big-amt{display:flex;align-items:center;gap:8px}
+.big-amt input{flex:1;width:1px;min-width:0;min-height:64px;font-size:34px;font-weight:700;text-align:right;border:2px solid var(--line);border-radius:14px;padding:0 14px;background:#fff;font-family:system-ui,sans-serif}
+.big-amt span{font-size:30px;font-weight:700}
+.done-screen{text-align:center;padding:26px 14px;display:grid;gap:10px;justify-items:center}
+.done-screen .ic{width:84px;height:84px;border-radius:50%;background:var(--green);color:#fff;font-size:46px;display:grid;place-items:center}
+.done-screen .h{font-size:22px;font-weight:700}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;font-size:15px;text-align:left;width:100%}
+.kv b{text-align:right}
+.fld{display:grid;gap:6px}
+.fld label{font-size:14px;font-weight:700;color:var(--sub)}
+.fld input{width:100%;min-height:54px;border:2px solid var(--line);border-radius:12px;padding:8px 12px;background:#fff}
+
+/* 下の操作バー（作業中） */
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:60;background:#fff;border-top:1px solid var(--line);box-shadow:0 -6px 18px rgba(20,25,34,.07);padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))}
+.bar .in{max-width:520px;margin:0 auto;display:grid;gap:8px}
+.bar .prog{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;color:var(--sub);font-family:system-ui,sans-serif}
+.bar .prog .b{flex:1;height:6px;border-radius:3px;background:#d9dfe7;overflow:hidden}
+.bar .prog .b i{display:block;height:100%;background:var(--green);transition:width .2s}
+
+.toast{position:fixed;left:50%;bottom:calc(132px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(16px);background:var(--text);color:#fff;border-radius:999px;padding:10px 18px;font-size:15px;font-weight:700;opacity:0;pointer-events:none;transition:.2s;z-index:200;max-width:92%;width:max-content;text-align:center;line-height:1.4;box-shadow:0 6px 20px rgba(16,24,40,.22)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.ok{background:var(--green)} .toast.warn{background:var(--amber)}
+.diag{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;white-space:pre-wrap;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px 12px;line-height:1.5}
+/* お店の仕事（2026-10-27） */
+.shopbtn{width:100%;border-radius:16px;background:var(--gold);color:#fff;padding:16px 18px;text-align:left;display:grid;gap:4px}
+.shopbtn b{font-size:21px;line-height:1.3}.shopbtn span{font-size:14px;opacity:.95}
+.hs{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}.hs::-webkit-scrollbar{display:none}
+.sc{flex:none;border:2px solid var(--line);border-radius:999px;padding:8px 14px;font-size:15px;font-weight:700;background:#fff;white-space:nowrap;font-family:system-ui,sans-serif}
+.sc.on{border-color:var(--green);background:var(--green-bg);color:var(--green)}
+.sc.gold{border-color:var(--gold);background:var(--gold-bg);color:var(--gold)}
+.srch{width:100%;min-height:54px;border:2px solid var(--line);border-radius:12px;padding:8px 12px;background:#fff;font-size:17px}
+.slist{display:grid}
+.slist button{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;padding:12px 2px;border-top:1px solid var(--band);font-size:17px;font-weight:700;width:100%;font-family:system-ui,sans-serif}
+.slist button:first-child{border-top:0}
+.slist small{display:block;font-size:13px;font-weight:500;color:var(--sub)}
+.newshop{width:100%;border:2px dashed var(--gold);border-radius:14px;padding:12px 14px;color:var(--gold);font-weight:700;font-size:16px;background:var(--gold-bg);text-align:left}
+.newshop small{display:block;font-weight:500;font-size:13px;color:var(--sub);margin-top:2px}
+.seg2{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.seg2.three{grid-template-columns:1fr 1fr 1fr}
+.seg2 button{padding:12px 6px;font-size:15px;font-weight:700;background:#fff}
+.seg2 button.on{background:var(--gold-bg);color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold)}
+.seg2 button.on::before{content:"✓ "}
+.pstep{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pstep button{border:2px solid var(--line);border-radius:12px;min-height:48px;font-size:18px;font-weight:700;background:#fff;font-family:system-ui,sans-serif}
+.phint{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px;color:var(--sub)}
+.phint .d{border-radius:999px;padding:1px 9px;background:var(--band);font-weight:700;font-family:system-ui,sans-serif}
+.phint .d.warn{background:var(--red-bg);color:var(--red)}
+.vin{display:flex;gap:8px;align-items:center}
+.vin input{flex:1;min-width:0}
+.vin .cambtn{position:relative;flex:none;border:2px solid var(--blue);color:var(--blue);background:var(--blue-bg);border-radius:12px;min-height:54px;padding:0 12px;font-weight:700;display:grid;place-items:center;overflow:hidden}
+.vin .cambtn input{position:absolute;inset:0;opacity:0}
+.vin img{width:54px;height:54px;object-fit:cover;border-radius:10px;flex:none}
+.tgp{background:#e7f3df;border-radius:12px;padding:10px;display:grid;gap:6px}
+.tgp .m{background:#fff;border-radius:10px;padding:8px 10px;font-size:14px;line-height:1.55;display:grid;gap:2px}
+.tgp .bot{color:#2a8bd1;font-weight:700;font-size:13px}
+.askoff{border:2px solid var(--red);background:var(--red-bg);border-radius:14px;padding:12px;display:grid;gap:10px;font-weight:700;color:var(--red)}
+/* 更新ボタン（ヘッダー右上・2026-11-05） */
+.iconbtn.spin span{display:inline-block;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* 管理者のテストモード（2026-11-05・スタッフには出ない） */
+.strip.test{background:#fff4c2;color:#5c4400;border:2px dashed #b88a00}
+body.test .head{background:repeating-linear-gradient(135deg,#fff6cf 0 14px,#fff 14px 28px)}
+.card.admin{border:2px dashed #b88a00}
+body.test .bar{border-top:5px solid #e0b000}
+body.test .bar::before{content:"🧪 TEST";position:absolute;right:12px;top:-30px;background:#fff4c2;color:#5c4400;border:2px dashed #b88a00;border-radius:8px;padding:1px 8px;font-size:13px;font-weight:700}
+.btn.testoff{background:#fff4c2;color:#5c4400;border:2px solid #b88a00}
+/* 取り消し中（2026-11-05） */
+.busyov{position:fixed;inset:0;z-index:300;background:rgba(15,23,42,.45);display:grid;place-items:center}
+.busyov[hidden]{display:none}
+/* ナンバーの候補と QR（2026-12-02） */
+.sugbox{display:grid;gap:8px}
+.sugbox:empty{display:none}
+.sugbox .opt b{font-size:19px;letter-spacing:.02em}
+.regon{border:2px solid var(--green);background:var(--green-bg);border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;font-weight:700;color:var(--green);line-height:1.35}
+.regon{flex-wrap:wrap}
+.regon .grow{flex:1 1 200px;min-width:0}
+.regon .x{margin-left:auto}
+.regon .x{flex:none;min-height:44px;border:2px solid #b9c3cf;border-radius:10px;background:#fff;color:var(--sub);font-size:13px;font-weight:700;padding:4px 10px}
+.qrov{position:fixed;inset:0;z-index:250;background:#fff;overflow:auto;padding:calc(18px + env(safe-area-inset-top,0px)) 18px calc(18px + env(safe-area-inset-bottom,0px))}
+.qrov[hidden]{display:none}
+.qrov .in{max-width:420px;margin:0 auto;display:grid;gap:14px;text-align:center;justify-items:center}
+.qrov .h{font-size:22px;font-weight:700;line-height:1.5}
+.qrov .e{font-size:16px;color:var(--sub);font-weight:600}
+.qrov .qrbox{width:min(80vw,340px);aspect-ratio:1;border:3px solid var(--text);border-radius:18px;padding:10px;display:grid;place-items:center;background:#fff}
+.qrov .qrbox img{width:100%;height:100%;display:block}
+.qrov .carline{font-size:17px;font-weight:700}
+.qrov .btn{margin-top:6px}
+.busyov div{background:#fff;border-radius:14px;padding:18px 24px;font-weight:700;font-size:17px}
+@media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
+</style>
+</head>
+<body data-lang="km">
+
+<header class="head" id="head"></header>
+<main id="main"></main>
+<div class="bar" id="bar" hidden></div>
+<nav class="tabs" id="tabs" role="tablist" hidden>
+  <button type="button" class="tab" role="tab" data-tab="today" aria-selected="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span id="tabTodayL"></span>
+  </button>
+  <button type="button" class="tab" role="tab" data-tab="att" aria-selected="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg><span id="tabAttL"></span>
+  </button>
+  <button type="button" class="tab" role="tab" data-tab="expense" aria-selected="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span id="tabExpL"></span>
+  </button>
+  <button type="button" class="tab" role="tab" data-tab="stock" aria-selected="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span id="tabStockL"></span>
+  </button>
+</nav>
+<div class="scout-wrap" id="scoutWrap" hidden><button type="button" class="osj-back" id="scoutBack"></button></div>
+<div class="osj-wrap" id="osjWrap" hidden><button type="button" class="osj-back" id="osjBack"></button></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="busyov" id="busy" hidden><div id="busyT"></div></div>
+<div class="qrov" id="qrOv" hidden></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  設定
+// ═══════════════════════════════════════════════════════════════
+var APP_VERSION = 'field-20261209-100141';   // stamp_build.py が同期時に書き換える
+var GAS_URL = 'https://script.google.com/macros/s/AKfycbwV8eVN6KJvfMnQLkNmbOqYsjpvQSJTCqk40kfyMFzRjxFItJ8-4VxOV4U9MojLH4U/exec';
+var OLD_APP_URL = '../job-manager.html';
+var OSJ_URL = '../../samurai-osouji/next/';   // おそうじの画面（同じ置き場）
+// 勤怠・経費・（今後）営業は勤務Bot側の GAS（v7-operations）。日報はこのアプリでは扱わない（2026-10-24 別管理）
+var OPS_URL = 'https://script.google.com/macros/s/AKfycbxHLCD6vhnNZhSywyWmpaUuwt1goC4n9pwLNNlVzo-3gp9eSwAIMU_EXWPVdbt9Vw/exec';
+
+var TG = (window.Telegram && Telegram.WebApp) ? Telegram.WebApp : null;
+var SURFACE = (TG && TG.initData) ? 'telegram' : 'web';
+var STANDALONE = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+if (SURFACE === 'telegram') { try { TG.ready(); TG.expand(); } catch (e) {} }
+var TG_USER = (SURFACE === 'telegram' && TG.initDataUnsafe && TG.initDataUnsafe.user) ? TG.initDataUnsafe.user : null;
+
+// ═══════════════════════════════════════════════════════════════
+//  文言（クメール語 = 主表示 / 日本語 = 管理者向け切替）
+//  T_KM は Panha 校閲済み（KM-START〜KM-END）。未収録のキーは日本語にフォールバック
+// ═══════════════════════════════════════════════════════════════
+var T_JA = {
+  // ナンバーの候補と QR（2026-12-02）
+  reg_title:'前に来たお客さん（押すと入ります）', reg_hit:'この車ですか？（押すと入ります）', reg_last:'前回 {d}',
+  reg_on:'写真は {name} さんの Telegram に自動で届きます', reg_on_noname:'写真はこのお客さんの Telegram に自動で届きます', reg_clear:'違う人',
+  qr_card:'写真をお客さんに届ける', qr_btn:'QR を出す', qr_btn_s:'お客さんのスマホで読んでもらう', qr_again:'QR をもう一度出す',
+  qr_staff:'お客さんが読むと、Before / After の写真がお客さんの Telegram に届きます。次からはナンバーを打つだけで届きます',
+  qr_offline:'いまは QR を出せません（電波がありません）。電波のある所でもう一度', qr_close:'閉じる',
+  sj_off_q0:'{v}$ で合っていますか？',
+  // お店の仕事・出退勤タブ（2026-10-27）
+  tab_work:'作業',
+  tab_att:'出退勤',
+  // 在庫タブ（棚卸し・2026-12-08）
+  tab_stock:'在庫', stock_title:'在庫を数える', stock_hint2:'数えて、今ある数を入れてください（−と＋でも変えられます）', stock_friday:'毎週金曜日に数えます',
+  stock_low:'少ない', stock_ok:'OK', stock_notyet:'まだ数えていない', stock_last:'前回', stock_counted:'数えた', stock_send:'棚卸しを送る',
+  stock_missing:'まだ数えていない物が {n} 個あります。このまま送りますか？', stock_load_failed:'在庫の一覧を読めませんでした。電波のある所でもう一度開いてください',
+  stock_done_week:'今週はもう数えました（{d}）。もう一度送ってもかまいません', stock_saved:'保存しました。電波が戻ると自動で送ります',
+  unit_sheet:'枚', unit_bottle:'本', unit_roll:'巻', unit_set:'台', unit_piece:'個',
+  osj_title:'朝のおそうじ', att_flow:'① おそうじ当番　② 9:00までに出勤', osj_mine:'今日のあなたの当番', osj_rest:'今日はお休み', osj_none:'今日の当番はありません',
+  osj_by:'{d} までに', osj_other:'ほかの場所も見る', osj_load_ng:'当番の表を読めませんでした。電波のある所でもう一度開いてください',
+  sj_start:'🏪 お店の仕事を始める',
+  sj_start_s:'呼ばれたらここから。お店を選ぶ画面へ',
+  sj_fav:'よく行くお店',
+  sj_bk_none:'📅 今日の予約: なし',
+  sj_pick:'お店を選ぶ',
+  sj_search:'🔍 お店の名前で探す（2〜3文字でOK）',
+  sj_fav_order:'よく行く順',
+  sj_all:'すべてのお店（ABC順）',
+  sj_new:'＋ 新しいお店（一覧にない）<small>名前を入れてすぐ始められる。写真と請求は日本側に届き、グループができたら一覧に出る</small>',
+  sj_mode:'お店の仕事',
+  sj_who_shop:'お店の車',
+  sj_who_ref:'お店の紹介のお客さん',
+  sj_plate:'ナンバー／車台番号（なくてもOK）',
+  sj_shoot:'📷 撮る',
+  sj_svc:'サービス',
+  sj_pay_shop:'お店が払う金額',
+  sj_pay_ref:'お客さんの値段（紹介のお客さん）',
+  sj_later_ok:'あとで直せる',
+  sj_guide_shop:'目安 {v}$（業者価格）',
+  sj_guide_ref:'目安 {v}$',
+  sj_diff:'目安 {s}{v}$',
+  sj_diff_eq:'目安どおり',
+  sj_rp:'再塗装した車？',
+  sj_rp_s:'磨きの時だけ',
+  sj_yes:'はい',
+  sj_no:'いいえ',
+  sj_unk:'わからない',
+  sj_rp_note:'⚠ 作業前にお店へ「塗装がはがれる可能性」を一言。磨きは軽めに',
+  sj_next_photos:'▶ 作業前の写真へ',
+  sj_dmg:'🩹 傷・へこみ・気になる所',
+  sj_dmg_note:'傷がない時は「傷なし」を押す（どちらかを押さないと進めない）',
+  sj_go:'▶ 作業開始<small>お店に写真と「作業前からあった傷」が届く</small>',
+  sj_edit:'💲 値段を直す（いま ',
+  sj_edit_note:'お店と話して値段が変わったら、ここからすぐ直せる',
+  sj_preview:'お店のグループに送る内容',
+  sj_tg_end:'✅ 作業完了（お店のご依頼）',
+  sj_tg_after:'📷 作業後の写真 ↓',
+  sj_tg_req:'🧾 お支払いのお願い',
+  sj_tg_due:'💰 お支払い金額:',
+  sj_tg_scan:'📱 上の QR を読み取って、Samurai Motors へお支払いください。',
+  sj_amt_s:'ここでも直せる',
+  sj_free_q:'🎁 無料のデモにする',
+  sj_free_btn:'切りかえ',
+  sj_send:'📨 お店に送る<small>作業後の写真 ＋ お支払いのお願い（QR）</small>',
+  sj_sent_t:'送りました',
+  sj_sent:'{shop} に送りました',
+  sj_again:'＋ 同じお店でもう1台<small>{shop} が入った状態で始まる</small>',
+  sj_home:'作業タブへ戻る',
+  sj_gps:'📡 位置（GPS）も一緒に記録',
+  sj_new_name:'新しいお店の名前',
+  sj_none:'見つかりません。「新しいお店」から入れてください',
+  sj_price_need:'お店と決めた金額を入れてください',
+  sj_no_guide:'目安なし（お店と決めた金額を入れる）',
+  sj_off_q:'{v}$ で合っていますか？（目安 {g}$）',
+  sj_off_yes:'はい、送る',
+  sj_fix:'✎ 直す',
+  sj_dmg_need_photo:'傷の写真を撮ってください（1か所ずつ）',
+  tab_today:'今日', next_title:'次の予定', btn_map:'地図', no_jobs:'今日の予約はありません', tomorrow:'明日', tab_scout:'営業',
+  job_precheck:'作業前チェック', photo_before:'作業前の写真', photo_after:'作業後の写真', btn_start:'作業開始', btn_finish:'作業終了', btn_save:'保存する', btn_next:'次へ', btn_back:'戻る',
+  chk_engine:'エンジン始動', chk_lights:'ライト', chk_windows:'パワーウィンドウ', chk_wipers:'ワイパー', chk_ac:'エアコン', chk_ok:'正常', chk_ng:'不良',
+  damage_title:'傷・へこみ', damage_tap:'傷のある場所を図の上でタップ', damage_none:'傷なし', damage_photo:'傷を撮る',
+  side_front:'前', side_rear:'後ろ', side_left:'左', side_right:'右', part_windshield:'フロントガラス', part_hl_left:'左ヘッドライト', part_hl_right:'右ヘッドライト', part_seat_front:'前の座席', part_seat_rear:'後ろの座席',
+  btn_retake:'撮り直す', btn_ok:'OK', lbl_required:'必須', lbl_optional:'任意', lbl_photos:'写真',
+  now_doing:'いま作業中', svc_wash:'洗車', svc_glass:'ガラスコーティング', svc_headlight:'ヘッドライト再生', svc_body:'ボディ磨き', svc_done_q:'やった作業を全部押してください', work_time:'作業時間',
+  pay_title:'支払い', pay_cash:'現金', pay_aba:'ABA', pay_shop:'お店の車（お店が払う）', pay_qr:'ABA QR で受け取った', pay_shopref:'お店の紹介のお客さん',
+  amt_split:'定価 {list}$ → 当社の受け取り {amt}$（お店 {rate}%）', shop_need2:'お店を選んでください（選ぶと金額が自動で入ります）', pay_hint:'お金は QR だけで受け取ります（現金は受け取りません）', pay_free:'無料（デモ）', pay_later:'未収', amount:'金額',
+  shop_pick:'どの提携店？', shop_none:'選ばない（わからない）', shop_need:'提携店の作業なら、お店を選んでください',
+  src_title:'お客さんはどこから？', src_shop:'提携店の紹介', src_flyer:'チラシ', src_facebook:'Facebook', src_repeat:'リピーター', src_walkin:'飛び込み',
+  cust_name:'お客さんの名前', car:'車', plate:'ナンバー', size_sedan:'セダン以下', size_suv:'SUV 以上', place_store:'店舗', place_delivery:'出張', note:'メモ',
+  offline_saved:'スマホに保存しました。電波が戻ったら送ります', sent:'送信しました',
+  new_job:'車屋以外のお客さん', new_job_s:'個人（カレンダーの予約も）・レジデンス（Picasso など）', cal_chip:'カレンダー', all_day:'終日',
+  res_title:'どこのお客さん？', res_none:'個人', res_resident:'住人', res_staff:'スタッフ（社員）', room_opt:'部屋番号（なくてもOK）', res_note:'作業前・作業後の写真がこのグループに届きます（金額は届きません）', jobs_done:'完了', total:'合計', free_demo:'無料デモ', minutes:'分',
+  ob_pending:'未送信 {n} 件', ob_sending:'送信中…', ob_all_sent:'すべて送信済み', ob_review:'送れない記録があります。管理者に連絡してください', ob_send_now:'今すぐ送る',
+  send_wait:'送信中… あと {n} 件。この画面を開いたままに', send_ok:'届きました。スマホをしまって大丈夫です', send_later:'電波が弱いです。次にアプリを開いた時に自動で送ります',
+  update_ready:'新しい版があります。タップして更新', confirm_leave:'作業を中断しますか？（記録はスマホに残ります）', draft_restored:'前回の続きから再開しました',
+  old_app:'旧アプリを開く（チャット・キャンペーン）', loading:'読み込み中…', load_failed:'予約を読み込めません。前回の一覧を表示しています', refresh:'更新',
+  install_title:'ホーム画面に追加', install_ios:'Safari の共有ボタン →「ホーム画面に追加」', install_android:'右上のメニュー →「ホーム画面に追加」',
+  pick_menu:'サービスを選ぶ', job_running:'作業中の仕事があります。続けてください', no_name:'名前なし',
+  // 2026-11-05 作業の取り消し（クメール語は Panha 校閲済み・Run Kosal の実機確認待ち）
+  job_cancel:'🗑 この作業を取り消す（アプリのテスト・押し間違い）',
+  job_cancel_q:'この作業を取り消しますか？\n売上の記録とお支払いのお願い（QR）は出ません。\n本当にお客さんの車を作業した時（「無料（デモ）」の作業も）は取り消さず、最後まで続けてください。',
+  job_cancelled:'この作業を取り消しました', job_cancel_ng:'この作業は終わりの記録をもう送ったので、取り消せません。管理者に連絡してください',
+  // 2026-11-29 作業の一時中断（Run Kosal の要望。クメール語は Panha 校閲済み）
+  pause_btn:'いったん中断', pause_btn_s:'作業時間を止めます', resume_btn:'作業を再開', paused_now:'中断中（作業時間は止まっています）', paused_total:'中断した時間',
+  punch_title:'勤怠', punch_in:'出勤する', punch_out:'退勤する', st_not_yet:'未打刻', st_working:'勤務中', st_off:'退勤済',
+  gps_ok:'位置情報 OK', gps_ng:'位置情報が取れません（打刻はできます）', confirm_out:'退勤しますか？', punch_saved:'打刻しました',
+  need_link:'専用リンクから開いてください。リンクは Daisuke に聞いてください', link_bad:'このリンクは使えません。Daisuke に新しいリンクをもらってください',
+  not_staff:'スタッフとして登録されていません。Daisuke に連絡してください',
+  tab_expense:'経費', exp_receipt:'レシートを撮る', exp_recent:'最近の登録', it_fuel:'ガソリン', it_fuel_ex:'例: バイクのガソリン', it_chem:'洗車の薬', it_chem_ex:'例: スプレー・ワックス・シャンプー（車に使って、なくなるもの）', it_tools:'道具', it_tools_ex:'例: クロス・バケツ・手袋（何回も使うもの）', it_bike:'バイクの修理', it_bike_ex:'例: パンク修理・オイル交換', it_parking:'駐車代', it_parking_ex:'例: 駐車場・通行料', it_flyer:'チラシ印刷', it_flyer_ex:'例: チラシ・ポスター・名刺', it_phone:'電話代', it_phone_ex:'例: 電話のチャージ・インターネット', it_util:'店の電気・水道', it_util_ex:'例: 電気代・水道代', it_other:'そのほか', it_other_ex:'例: 上にないもの（何を買ったか書いてください）', memo_required:'何を買ったか書いてください', exp_amount_req:'金額を入れてください', exp_no_receipt_q:'レシートの写真がありません。このまま保存しますか？', exp_saved:'経費を保存しました。電波があれば送ります'
+};
+/*KM-START*/
+var T_KM = {"tab_today":"ថ្ងៃនេះ","tab_scout":"ចុះជួបហាង","next_title":"ការកក់បន្ទាប់","btn_map":"ផែនទី","no_jobs":"ថ្ងៃនេះមិនមានការកក់ទេ","tomorrow":"ថ្ងៃស្អែក","job_precheck":"ពិនិត្យមុនធ្វើការ","photo_before":"រូបថតមុនលាង","photo_after":"រូបថតក្រោយលាង","btn_start":"ចាប់ផ្ដើម","btn_finish":"រួចរាល់","btn_save":"រក្សាទុក","btn_next":"បន្ទាប់","btn_back":"ថយក្រោយ","chk_engine":"ម៉ាស៊ីនដើរ","chk_lights":"ភ្លើង","chk_windows":"កញ្ចក់ទ្វារ","chk_wipers":"ដងជូតកញ្ចក់","chk_ac":"ម៉ាស៊ីនត្រជាក់","chk_ok":"ធម្មតា","chk_ng":"ខូច","damage_title":"ស្នាមកោស / ស្នាមជ្រុញ","damage_tap":"ចុចលើកន្លែងដែលមានស្នាម","damage_none":"គ្មានស្នាម","damage_photo":"ថតរូបស្នាម","side_front":"មុខ","side_rear":"ក្រោយ","side_left":"ឆ្វេង","side_right":"ស្ដាំ","part_windshield":"កញ្ចក់មុខ","part_hl_left":"ចង្កៀងមុខឆ្វេង","part_hl_right":"ចង្កៀងមុខស្តាំ","part_seat_front":"កៅអីមុខ","part_seat_rear":"កៅអីក្រោយ","btn_retake":"ថតម្ដងទៀត","btn_ok":"យល់ព្រម","lbl_required":"ត្រូវការ","lbl_optional":"ស្រេចចិត្ត","lbl_photos":"រូបថត","now_doing":"សេវាកំពុងធ្វើ","svc_wash":"លាងសម្អាត","svc_glass":"ស្រោបកញ្ចក់","svc_headlight":"ខាត់ចង្កៀងមុខ","svc_body":"ខាត់ខ្លួនរថយន្ត","svc_done_q":"សូមចុចសេវាទាំងអស់ដែលបានធ្វើ","work_time":"រយៈពេលធ្វើការ","pay_title":"ការទូទាត់","pay_cash":"សាច់ប្រាក់","pay_aba":"ABA","pay_shop":"រថយន្តរបស់ហាង (ហាងបង់)","pay_free":"ឥតគិតថ្លៃ (សាកល្បង)","pay_later":"មិនទាន់បង់","amount":"ទឹកប្រាក់","shop_pick":"ហាងដៃគូណា?","shop_none":"មិនជ្រើសរើស (មិនដឹង)","shop_need":"បើជាការងាររបស់ហាងដៃគូ សូមជ្រើសរើសហាង","src_title":"អតិថិជនមកពីណា?","src_shop":"ហាងដៃគូ","src_flyer":"ខិត្តប័ណ្ណ","src_facebook":"Facebook","src_repeat":"អតិថិជនចាស់","src_walkin":"ជួបផ្ទាល់","cust_name":"ឈ្មោះអតិថិជន","car":"រថយន្ត","plate":"ស្លាកលេខ","size_sedan":"សេដាន ឬ តូចជាង","size_suv":"SUV ឬ ធំជាង","place_store":"នៅហាង","place_delivery":"ដឹកជញ្ជូន","note":"កំណត់សម្គាល់","offline_saved":"បានរក្សាទុកក្នុងទូរស័ព្ទ។ នឹងផ្ញើពេលមានអ៊ីនធឺណិត","sent":"បានផ្ញើ","new_job":"ភ្ញៀវក្រៅពីហាងដៃគូ","new_job_s":"បុគ្គល (រួមទាំងក្នុងប្រតិទិន) / ខុនដូ (ដូចជា Picasso)","cal_chip":"ប្រតិទិន","all_day":"ទាំងថ្ងៃ","res_title":"ភ្ញៀវប្រភេទណា?","res_none":"បុគ្គល","res_resident":"អ្នករស់នៅ","res_staff":"បុគ្គលិកអគារ","room_opt":"លេខបន្ទប់ (គ្មានក៏បាន)","res_note":"រូបថតមុន និងក្រោយធ្វើសេវា នឹងទៅដល់ក្រុម Telegram របស់អគារនេះ (មិនបង្ហាញទឹកប្រាក់ទេ)","jobs_done":"បានបញ្ចប់","total":"សរុប","free_demo":"លាងសាកល្បង (ឥតគិតថ្លៃ)","minutes":"នាទី","ob_pending":"មានការងារ {n} មិនទាន់បានផ្ញើ","ob_sending":"កំពុងផ្ញើ…","ob_all_sent":"បានផ្ញើទាំងអស់","ob_review":"មានកំណត់ត្រាដែលផ្ញើមិនបាន។ សូមទាក់ទងអ្នកគ្រប់គ្រង","ob_send_now":"ផ្ញើឥឡូវនេះ","send_wait":"កំពុងផ្ញើ… នៅសល់ {n} ការងារ។ សូមទុកអេក្រង់នេះបើកសិន","send_ok":"បានផ្ញើរួចរាល់។ អាចដាក់ទូរស័ព្ទចុះបានហើយ","send_later":"អ៊ីនធឺណិតខ្សោយ។ នឹងផ្ញើដោយស្វ័យប្រវត្តិ ពេលបើកកម្មវិធីលើកក្រោយ","update_ready":"មានកំណែថ្មី។ ចុចដើម្បីធ្វើបច្ចុប្បន្នភាព","confirm_leave":"ផ្អាកការងារឬទេ? (កំណត់ត្រានៅតែនៅក្នុងទូរស័ព្ទ)","draft_restored":"បានបន្តពីលើកមុន","old_app":"បើកកម្មវិធីចាស់ (ជជែក / យុទ្ធនាការ)","loading":"កំពុងផ្ទុក…","load_failed":"ផ្ទុកការកក់មិនបាន។ កំពុងបង្ហាញបញ្ជីលើកមុន","refresh":"ផ្ទុកឡើងវិញ","install_title":"បន្ថែមទៅអេក្រង់ដើម","install_ios":"ចុចប៊ូតុងចែករំលែករបស់ Safari → «បន្ថែមទៅអេក្រង់ដើម» (Add to Home Screen)","install_android":"ចុចម៉ឺនុយនៅជ្រុងខាងលើស្តាំ → «បន្ថែមទៅអេក្រង់ដើម» (Add to Home screen)","pick_menu":"ជ្រើសរើសសេវា","job_running":"មានការងារកំពុងធ្វើ។ សូមបន្ត","no_name":"គ្មានឈ្មោះ","punch_title":"ចុះវត្តមាន","punch_in":"ចូលធ្វើការ","punch_out":"ចេញពីការងារ","st_not_yet":"មិនទាន់ចុះ","st_working":"កំពុងធ្វើការ","st_off":"បានចេញពីការងារ","gps_ok":"GPS បានហើយ","gps_ng":"រកទីតាំងមិនឃើញ (ចុះវត្តមានបានដដែល)","need_link":"សូមបើកតាមតំណផ្ទាល់ខ្លួនរបស់អ្នក។ សូមសុំតំណពី Daisuke","link_bad":"តំណនេះប្រើមិនបានទេ។ សូមសុំតំណថ្មីពី Daisuke","not_staff":"អ្នកមិនទាន់ត្រូវបានចុះឈ្មោះជាបុគ្គលិកទេ។ សូមទាក់ទង Daisuke","confirm_out":"ចេញពីការងារឬទេ?","punch_saved":"បានកត់ត្រាម៉ោង","tab_expense":"ចំណាយ","exp_receipt":"ថតបង្កាន់ដៃ","exp_recent":"បានកត់ត្រាថ្មីៗ","it_fuel":"សាំង","it_fuel_ex":"សាំងម៉ូតូ","it_chem":"ថ្នាំលាង","it_chem_ex":"ស្ព្រាយ / ក្រេម / សាប៊ូ (ប្រើអស់)","it_tools":"ឧបករណ៍","it_tools_ex":"កន្សែង / ធុង / ស្រោមដៃ (ប្រើបានច្រើនដង)","it_bike":"ជួសជុលម៉ូតូ","it_bike_ex":"បិទកង់ / ដូរប្រេង","it_parking":"ចតឡាន / ថ្លៃផ្លូវ","it_parking_ex":"ចំណតឡាន / ថ្លៃផ្លូវ","it_flyer":"បោះពុម្ពខិត្តប័ណ្ណ","it_flyer_ex":"ខិត្តប័ណ្ណ / ផ្ទាំងផ្សាយ / កាតឈ្មោះ","it_phone":"ថ្លៃទូរស័ព្ទ","it_phone_ex":"កាតទូរស័ព្ទ / អ៊ីនធឺណិត","it_util":"ភ្លើងហាង / ទឹកហាង","it_util_ex":"ថ្លៃភ្លើង / ថ្លៃទឹក","it_other":"ផ្សេងៗ","it_other_ex":"មិនមានខាងលើ (សូមសរសេរ)","memo_required":"សូមសរសេរថាទិញអ្វី","exp_amount_req":"សូមបញ្ចូលចំនួនលុយ","exp_no_receipt_q":"មិនទាន់មានរូបថតបង្កាន់ដៃទេ។ រក្សាទុកដោយគ្មានរូបថតឬទេ?","exp_saved":"បានរក្សាទុកការចំណាយ។ នឹងផ្ញើពេលមានអ៊ីនធឺណិត","pay_qr":"ទទួលលុយតាម ABA QR","pay_shopref":"ភ្ញៀវដែលហាងបានណែនាំមក","amt_split":"តម្លៃសេវា {list}$ → យើងទទួល {amt}$ (ហាងទទួលបាន {rate}%)","shop_need2":"សូមជ្រើសរើសហាងសិន (ទឹកប្រាក់នឹងបំពេញឱ្យដោយស្វ័យប្រវត្តិ)","pay_hint":"ទទួលលុយតាម QR តែប៉ុណ្ណោះ (មិនទទួលសាច់ប្រាក់ទេ)","tab_work":"ការងារ","tab_att":"ចុះវត្តមាន","osj_title":"ការសម្អាតពេលព្រឹក","att_flow":"① វេនសម្អាត ② ចូលធ្វើការមុនម៉ោង 9:00","osj_mine":"វេនសម្អាតរបស់អ្នកថ្ងៃនេះ","osj_rest":"ថ្ងៃនេះឈប់សម្រាក មិនមានការសម្អាតទេ","osj_none":"ថ្ងៃនេះអ្នកមិនមានវេនសម្អាតទេ","osj_by":"ត្រូវធ្វើឱ្យរួចត្រឹមថ្ងៃ {d}","osj_other":"មើលកន្លែងផ្សេងទៀត","osj_load_ng":"ផ្ទុកតារាងវេនសម្អាតមិនបាន។ សូមបើកម្តងទៀត នៅកន្លែងមានអ៊ីនធឺណិត","sj_start":"🏪 ចាប់ផ្ដើមការងាររបស់ហាងដៃគូ","sj_start_s":"ពេលហាងហៅ ចាប់ផ្ដើមនៅទីនេះ។ ទៅអេក្រង់ជ្រើសហាង","sj_fav":"ហាងដែលទៅញឹកញាប់","sj_bk_none":"📅 ការកក់ថ្ងៃនេះ៖ គ្មាន","sj_pick":"ជ្រើសហាង","sj_search":"🔍 ស្វែងរកតាមឈ្មោះហាង (វាយ 2-3 អក្សរក៏បាន)","sj_fav_order":"តាមលំដាប់ហាងដែលទៅញឹកញាប់","sj_all":"ហាងទាំងអស់ (តាមលំដាប់ ABC)","sj_new":"+ ហាងថ្មី (មិនទាន់មានក្នុងបញ្ជី)<small>បញ្ចូលឈ្មោះ ហើយចាប់ផ្ដើមភ្លាមបាន។ រូបថត និងការស្នើសុំទូទាត់ប្រាក់ ទៅដល់ខាងជប៉ុន ហើយពេលមានក្រុមរួច ហាងនឹងបង្ហាញក្នុងបញ្ជី</small>","sj_mode":"ការងាររបស់ហាងដៃគូ","sj_who_shop":"រថយន្តរបស់ហាង","sj_who_ref":"ភ្ញៀវដែលហាងបានណែនាំមក","sj_plate":"ស្លាកលេខ / លេខតួ (គ្មានក៏បាន)","sj_shoot":"📷 ថត","sj_svc":"សេវា","sj_pay_shop":"ទឹកប្រាក់ដែលហាងបង់","sj_pay_ref":"តម្លៃរបស់ភ្ញៀវដែលហាងបានណែនាំមក","sj_later_ok":"កែពេលក្រោយបាន","sj_diff":"ធៀបនឹងតម្លៃប្រហែល {s}{v}$","sj_diff_eq":"ស្មើតម្លៃប្រហែល","sj_rp":"រថយន្តធ្លាប់បាញ់ថ្នាំឡើងវិញ?","sj_rp_s":"តែពេលខាត់ប៉ុណ្ណោះ","sj_yes":"ធ្លាប់","sj_no":"មិនធ្លាប់","sj_unk":"មិនដឹង","sj_rp_note":"⚠ មុនធ្វើការ សូមប្រាប់ហាងថា «ថ្នាំលាបអាចរបក»។ ខាត់ស្រាលៗ","sj_next_photos":"▶ ទៅរូបថតមុនធ្វើសេវា","sj_dmg":"🩹 ស្នាមកោស / ស្នាមជ្រុញ / កន្លែងគួរកត់សម្គាល់","sj_dmg_note":"បើគ្មានស្នាម សូមចុច «គ្មានស្នាម» (ត្រូវចុចមួយណាមួយ ទើបទៅមុខបាន)","sj_go":"▶ ចាប់ផ្ដើម<small>រូបថត និង «ស្នាមដែលមានតាំងពីមុនធ្វើសេវា» ផ្ញើទៅហាង</small>","sj_edit":"💲 កែតម្លៃ (ឥឡូវ ","sj_edit_note":"បើនិយាយជាមួយហាងហើយតម្លៃប្ដូរ អាចកែពីទីនេះភ្លាម","sj_preview":"អ្វីដែលនឹងផ្ញើទៅក្រុមរបស់ហាង","sj_tg_end":"✅ ការងារបញ្ចប់ហើយ (តាមការស្នើសុំ របស់ហាងអ្នក)","sj_tg_after":"📷 រូបថតក្រោយធ្វើសេវា ↓","sj_tg_req":"🧾 ការស្នើសុំទូទាត់ប្រាក់","sj_tg_due":"💰 ទឹកប្រាក់ត្រូវបង់:","sj_tg_scan":"📱 សូមស្កេន QR ខាងលើ ដើម្បីបង់ប្រាក់ឱ្យ Samurai Motors។","sj_amt_s":"កែនៅទីនេះក៏បាន","sj_free_q":"🎁 ប្ដូរជាការសាកល្បងឥតគិតថ្លៃ","sj_free_btn":"ប្ដូរ","sj_send":"📨 ផ្ញើទៅហាង<small>រូបថតក្រោយធ្វើសេវា + ការស្នើសុំទូទាត់ប្រាក់ (QR)</small>","sj_sent_t":"បានផ្ញើហើយ","sj_home":"ត្រឡប់ទៅផ្ទាំងការងារ","sj_gps":"📡 កត់ត្រាទីតាំង (GPS) ជាមួយផងដែរ","sj_fix":"✎ កែ","sj_sent":"បានផ្ញើទៅ {shop} ហើយ","sj_again":"+ រថយន្ត 1 គ្រឿងទៀត នៅហាងដដែល<small>ចាប់ផ្ដើមដោយមាន {shop} រួចហើយ</small>","sj_guide_shop":"តម្លៃប្រហែល {v}$ (តម្លៃសម្រាប់ហាង)","sj_guide_ref":"តម្លៃប្រហែល {v}$","sj_new_name":"ឈ្មោះហាងថ្មី","sj_none":"រកមិនឃើញទេ។ សូមចុច «ហាងថ្មី» ហើយបញ្ចូលឈ្មោះហាង","sj_price_need":"សូមបញ្ចូលទឹកប្រាក់ដែលបានព្រមព្រៀងជាមួយហាង","sj_no_guide":"គ្មានតម្លៃប្រហែល (សូមបញ្ចូលទឹកប្រាក់ដែលបានព្រមព្រៀងជាមួយហាង)","sj_off_q":"{v}$ ត្រឹមត្រូវឬទេ? (តម្លៃប្រហែល {g}$)","sj_off_yes":"ត្រឹមត្រូវ ផ្ញើ","sj_dmg_need_photo":"សូមថតរូបស្នាម (ម្ដងមួយកន្លែង)","sj_off_q0":"{v}$ ត្រឹមត្រូវឬទេ?","job_cancel":"🗑 បោះបង់ការងារនេះ (ធ្វើតេស្តកម្មវិធី ឬចុចខុស)","job_cancel_q":"បោះបង់ការងារនេះឬទេ?\nនឹងមិនមានការកត់ត្រាតម្លៃសេវា និងការស្នើសុំទូទាត់ប្រាក់ (QR) ទេ។\nបើអ្នកបានធ្វើការងារលើរថយន្តពិតប្រាកដ (រួមទាំងការងារ «ឥតគិតថ្លៃ (សាកល្បង)») សូមកុំបោះបង់ សូមបន្តធ្វើរហូតដល់ចប់។","job_cancelled":"បានបោះបង់ការងារនេះហើយ","job_cancel_ng":"បានផ្ញើកំណត់ត្រាបញ្ចប់នៃការងារនេះរួចហើយ ដូច្នេះមិនអាចបោះបង់បានទេ។ សូមទាក់ទងអ្នកគ្រប់គ្រង","pause_btn":"ផ្អាកមួយភ្លែត","pause_btn_s":"ឈប់រាប់រយៈពេលធ្វើការ","resume_btn":"បន្តការងារ","paused_now":"កំពុងផ្អាក (ឈប់រាប់រយៈពេលធ្វើការ)","paused_total":"រយៈពេលផ្អាក","reg_title":"អតិថិជនចាស់ (ចុចដើម្បីបញ្ចូល)","reg_hit":"តើជារថយន្តនេះឬទេ? (ចុចដើម្បីបញ្ចូល)","reg_last":"លើកមុន {d}","reg_on":"រូបថតនឹងផ្ញើទៅ Telegram របស់ {name} ដោយស្វ័យប្រវត្តិ","reg_on_noname":"រូបថតនឹងផ្ញើទៅ Telegram របស់អតិថិជននេះដោយស្វ័យប្រវត្តិ","reg_clear":"មិនមែនអ្នកនេះ","qr_card":"ការផ្ញើរូបថតជូនអតិថិជន","qr_btn":"បង្ហាញ QR","qr_btn_s":"ឱ្យអតិថិជនស្កេនដោយទូរស័ព្ទខ្លួនឯង","qr_again":"បង្ហាញ QR ម្តងទៀត","qr_staff":"នៅពេលអតិថិជនស្កេន រូបថតមុនលាង / ក្រោយលាង នឹងផ្ញើទៅ Telegram របស់អតិថិជន។ ចាប់ពីលើកក្រោយ គ្រាន់តែវាយស្លាកលេខ រូបថតក៏ត្រូវផ្ញើទៅដែរ","qr_offline":"មិនអាចបង្ហាញ QR បានទេនៅពេលនេះ (គ្មានអ៊ីនធឺណិត)។ សូមព្យាយាមម្តងទៀតនៅកន្លែងមានអ៊ីនធឺណិត","qr_close":"បិទ","tab_stock":"ស្តុក","stock_title":"រាប់ស្តុក","stock_friday":"រាប់រៀងរាល់ថ្ងៃសុក្រ","stock_low":"ជិតអស់","stock_ok":"គ្រប់គ្រាន់","stock_notyet":"មិនទាន់រាប់","stock_last":"លើកមុន","stock_counted":"បានរាប់","stock_send":"ផ្ញើការរាប់ស្តុក","stock_hint2":"រាប់ ហើយបញ្ចូលចំនួនដែលមានឥឡូវ (អាចកែដោយចុច − ឬ + ក៏បាន)","stock_missing":"នៅមានទំនិញ {n} មុខ មិនទាន់រាប់។ ផ្ញើដូចនេះឬទេ?","stock_load_failed":"ផ្ទុកបញ្ជីស្តុកមិនបាន។ សូមបើកម្តងទៀត នៅកន្លែងមានអ៊ីនធឺណិត","stock_done_week":"សប្តាហ៍នេះបានរាប់ហើយ ({d})។ ផ្ញើម្តងទៀតក៏បាន","stock_saved":"បានរក្សាទុក។ ពេលមានអ៊ីនធឺណិតវិញ នឹងផ្ញើដោយស្វ័យប្រវត្តិ","unit_sheet":"សន្លឹក","unit_bottle":"ដប","unit_roll":"ខ្សែ","unit_set":"គ្រឿង","unit_piece":"ដុំ"};
+/*KM-END*/
+var LANG = 'km';
+try { LANG = localStorage.getItem('sm_field_lang') || 'km'; } catch (e) {}
+function t(k, vars) {
+  var d = LANG === 'km' ? T_KM : T_JA;
+  var s = d[k] != null ? d[k] : (T_JA[k] != null ? T_JA[k] : k);
+  if (vars) Object.keys(vars).forEach(function (v) { s = s.split('{' + v + '}').join(vars[v]); });
+  return s;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  メニュー（「メニュー」シート連動: menu_prices。圏外の初回用に既定値を持つ）
+// ═══════════════════════════════════════════════════════════════
+var MENU_FALLBACK = {
+  plans: [{ letter: 'W', name: 'SAMURAI WASH', priceSedan: 12, priceSuv: 15 }],
+  options: [
+    { code: 'GLASS_3', kind: 'GLASS', priceSedan: 15, priceSuv: 20 }, { code: 'GLASS_ALL', kind: 'GLASS', priceSedan: 30, priceSuv: 40 },
+    { code: 'HEADLIGHT', kind: 'HEADLIGHT', priceSedan: 15, priceSuv: 15 }, { code: 'HEADLIGHT_MAGIC', kind: 'HEADLIGHT', priceSedan: 30, priceSuv: 30 }
+  ],
+};
+var CODE_NAME = { WASH: 'WASH', GLASS_3: 'GLASS 3', GLASS_ALL: 'GLASS ALL', HEADLIGHT: 'HEADLIGHT', HEADLIGHT_MAGIC: 'HL MAGIC', BODY: 'BODY' };
+var KIND_TK = { WASH: 'svc_wash', GLASS: 'svc_glass', HEADLIGHT: 'svc_headlight', BODY: 'svc_body' };
+var MENU = {};
+function applyMenu(m) {
+  MENU = {};
+  (m.plans || []).forEach(function (p) { if (p.letter === 'W') MENU.WASH = { kind: 'WASH', sedan: Number(p.priceSedan) || 0, suv: Number(p.priceSuv) || 0 }; });
+  (m.options || []).forEach(function (o) { MENU[o.code] = { kind: String(o.kind || 'GLASS').toUpperCase(), sedan: Number(o.priceSedan) || 0, suv: Number(o.priceSuv) || 0 }; });
+  if (!MENU.BODY) MENU.BODY = { kind: 'BODY', sedan: null, suv: null };   // シートに BODY の値段があればそれを目安に使う（2026-10-27）
+}
+applyMenu(MENU_FALLBACK);
+function menuLabel(code) { return CODE_NAME[code] || code; }
+function menuLabelH(code) { return esc(menuLabel(code)); }
+function menuTk(code) { var m = MENU[code]; return KIND_TK[m ? m.kind : ''] || 'svc_wash'; }
+// レジデンス等（Picasso）の割引率。流入元タブのサービス割引(%)をサーバーが返す（2026-11-03・予約なしの作業の金額の初期値に使う）
+function resPctOf(id) {
+  var r = id ? (S.residences || []).filter(function (x) { return x.id === id; })[0] : null, p = r ? Number(r.pct) : 0;
+  return p > 0 && p < 100 ? p : 0;
+}
+function resPrice(list, id) { var p = resPctOf(id); return p ? Math.round(list * (100 - p)) / 100 : list; }
+function priceOf(job) {
+  var suv = job.size === 'SUV', sum = 0;
+  job.menu.forEach(function (c) { var m = MENU[c]; if (m && m[suv ? 'suv' : 'sedan'] != null) sum += m[suv ? 'suv' : 'sedan']; });
+  // 出張料は足さない（2026-10-24 Daisuke「出張料は一旦なし」）
+  return sum;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  状態
+// ═══════════════════════════════════════════════════════════════
+var S = { view: 'home', shops: [], residences: [], items: [], tomorrow: [], calToday: [], calTom: [], local: [], done: {}, load: 'loading', cur: null, ob: { pending: 0, review: 0, sending: 0 }, waitingSW: null, diag: false,
+          tab: 'today', exp: { item: 'it_fuel', cur: 'USD', memo: '', img: null, amt: '' }, expHist: [], expSent: {},
+          att: { clockIn: '', clockOut: '' }, gps: null, admin: null,
+          sj: null, shopQ: '', shopFreq: {}, plates: [] };   // お店の仕事（2026-10-27）: sj = お店・車・値段の入力中
+
+// 管理者のテストモード（2026-11-05 Daisuke「おれだけテスト環境あればいいよ／現場スタッフには表示されなくていい」）
+//   切り替えは管理者カード（スタッフ名簿の役割 admin）だけに出す。テスト中は何もサーバーへ送らない（Outbox.setTest）
+//   テストかどうかはこのスマホに覚える（本人確認の通信が失敗しても、テストのつもりの作業を本番に送らない）
+var TEST = false;
+try { TEST = localStorage.getItem('sm_field_test') === '1'; } catch (e) {}
+Outbox.setTest(TEST);
+function isAdmin() { return !!(ME.staff && ME.staff.role === 'admin'); }
+function busy(msg) { $('busyT').textContent = msg || ''; $('busy').hidden = !msg; }
+
+// ═══════════════════════════════════════════════════════════════
+//  本人（誰の打刻か）
+//  Telegram から開いた = 署名つきの user.id ／ ホーム画面アプリ = 専用リンク（?u=<chatId>&k=<鍵>）
+//  ホーム画面アプリは URL ごと保存されるので、u・k は URL に残したまま使う（iPhone は Safari と保存場所が別のため）
+// ═══════════════════════════════════════════════════════════════
+var ME = { chatId: '', key: '', via: '', staff: null, keyOk: null, state: 'unknown' };
+(function resolveIdentity() {
+  if (TG_USER && TG_USER.id) { ME.chatId = String(TG_USER.id); ME.via = 'telegram'; return; }
+  var q = new URLSearchParams(location.search), u = q.get('u'), k = q.get('k');
+  ME.via = 'link';
+  if (u && k) {
+    ME.chatId = u; ME.key = k;
+    try { localStorage.setItem('sm_field_me', JSON.stringify({ u: u, k: k })); } catch (e) {}
+  } else {
+    try { var m = JSON.parse(localStorage.getItem('sm_field_me') || 'null'); if (m) { ME.chatId = m.u; ME.key = m.k; } } catch (e) {}
+  }
+  if (!ME.chatId) ME.state = 'need_link';
+  // 2026-10-30: tg-auth.js が v7 への送信のたびに専用リンクの chatId と鍵を付ける（送信時に付けるので、
+  //   送信待ち箱の古い記録や旧アプリへの移動でも最新の鍵になる。v7/StaffGate.gs）
+  else { try { sessionStorage.setItem('sm_field_link', JSON.stringify({ u: ME.chatId, k: ME.key })); } catch (e) {} }
+})();
+function postOps(action, data, ms) {
+  var ctrl = window.AbortController ? new AbortController() : null;
+  var to = setTimeout(function () { if (ctrl) ctrl.abort(); }, ms || 25000);
+  return fetch(OPS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(Object.assign({ action: action }, SURFACE === 'telegram' ? { _tgInitData: TG.initData } : {}, data || {})), signal: ctrl ? ctrl.signal : undefined })
+    .then(function (r) { return r.json(); })
+    .then(function (j) { clearTimeout(to); return j; }, function (e) { clearTimeout(to); throw e; });
+}
+function loadMe() {
+  if (!ME.chatId) return Promise.resolve();
+  var data = { chatId: ME.chatId }; if (ME.via === 'link') data.k = ME.key;
+  return postOps('whoami', data).then(function (r) {
+    if (!r || !r.ok) return;
+    ME.staff = r.staff || null;
+    if (r.keyOk !== undefined) ME.keyOk = !!r.keyOk;
+    ME.state = !ME.staff ? 'not_staff' : (ME.via === 'link' && ME.keyOk === false ? 'link_bad' : 'ok');
+    Outbox.kvSet('me', { chatId: ME.chatId, staff: ME.staff, keyOk: ME.keyOk, state: ME.state });
+  }).catch(function () {});
+}
+function canPunch() { return !!ME.chatId && ME.state !== 'need_link' && ME.state !== 'not_staff' && ME.state !== 'link_bad'; }
+// SCOUT タブ（2026-10-25）: 専用リンク（u・k）で開いたホーム画面アプリだけ。営業アプリも同じ鍵で本人を確かめるのでログインし直し不要
+//   iframe は一度だけ作り、タブを切り替えても入力中の画面を保つ
+function scoutAvailable() { return ME.via === 'link' && !!ME.chatId && !!ME.key && ME.state !== 'not_staff' && ME.state !== 'link_bad'; }
+function ensureScoutFrame() {
+  var wrap = $('scoutWrap'), old = wrap.querySelector('iframe');
+  $('scoutBack').textContent = '‹ ' + t({ today: 'tab_work', att: 'tab_att', expense: 'tab_expense', stock: 'tab_stock' }[S.tab] || 'tab_work');
+  if (old) {
+    // 最初に圏外で開いて読み込めなかった時は、タブを開き直したら読み直す（中身が SCOUT でなければ再読み込み）
+    var ok = false; try { ok = !!(old.contentDocument && old.contentDocument.getElementById('viewHome')); } catch (e) {}
+    if (!ok) old.src = old.src;
+    return;
+  }
+  var f = document.createElement('iframe');
+  f.title = 'SAMURAI SCOUT';
+  f.setAttribute('allow', 'geolocation; clipboard-write');
+  f.src = '../saleslog-internal.html?gas=' + encodeURIComponent(OPS_URL) + '&u=' + encodeURIComponent(ME.chatId) +
+    '&k=' + encodeURIComponent(ME.key) + '&lang=' + encodeURIComponent(LANG) + '&embed=1';
+  wrap.appendChild(f);
+}
+
+// おそうじ（2026-12-07）: 出退勤タブのカードから、おそうじアプリ（../../samurai-osouji/・同じ置き場）を同じ画面の中で開く
+//   別のアイコンを入れなくてよくなる。誰の写真かは、この端末に残っている専用リンク（sm_field_me）でおそうじ側が確かめてもらう
+//   カードの数字は、おそうじ側が端末に書く「今日の できた数」（sm-clean-now）を読むだけ
+function osjToday() { var n = new Date(); return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); }
+// 今日の当番（2026-12-09）: 経費・勤務関連シート「おそうじ当番」から受け口が組む（OsoujiDuty.gs）。端末にも残して、圏外でも前の分を出す
+//   おそうじの画面（同じ置き場）も同じ控え（sm-clean-duty）を読む。終わった所は、受け口の記録と、おそうじ側が端末に書く印の両方で見る
+function loadDuty() {
+  if (!canPunch()) return Promise.resolve();
+  var data = { chatId: ME.chatId }; if (ME.via === 'link') data.k = ME.key;
+  return postOps('osouji_duty', data).then(function (r) {
+    if (!r || !r.ok || !Array.isArray(r.places)) { if (!S.duty) S.dutyNg = true; return; }
+    S.duty = r; S.dutyNg = false;
+    try { localStorage.setItem('sm-clean-duty', JSON.stringify(r)); } catch (e) {}
+  }).catch(function () { if (!S.duty) S.dutyNg = true; });
+}
+function dutyToday() {
+  var d = S.duty;
+  if (!d) { try { d = JSON.parse(localStorage.getItem('sm-clean-duty') || 'null'); } catch (e) { d = null; } }
+  return d && d.date === ppDate(0) && Array.isArray(d.places) ? d : null;
+}
+function osjDoneSet(d) {
+  var set = {}; (d.done || []).forEach(function (n) { set[n] = true; });
+  try { var m = JSON.parse(localStorage.getItem('sm-clean-now') || 'null'); if (m && m.d === osjToday() && Array.isArray(m.done)) m.done.forEach(function (n) { set[n] = true; }); } catch (e) {}
+  return set;
+}
+function osjPlaceName(p) { return (LANG === 'km' ? p.nameKm : '') || p.name || p.no; }
+function osjMd(s) { var p = String(s || '').split('-'); return p.length === 3 ? (LANG === 'ja' ? (+p[1]) + '/' + (+p[2]) : (+p[2]) + '/' + (+p[1])) : ''; }
+function osjCardHtml() {
+  var d = dutyToday(), head = '<div class="band">🧹 ' + esc(t('osj_title')), more = '<button type="button" class="more" data-osj="">' + esc(t('osj_other')) + ' ›</button>';
+  if (!d) return '<div class="card duty">' + head + '</div><div class="body">' + (S.dutyNg ? '<div class="note">📵 ' + esc(t('osj_load_ng')) + '</div>' : '<div class="note">⏳ ' + esc(t('loading')) + '</div>') + more + '</div></div>';
+  if (d.rest) return '<div class="card duty">' + head + '</div><div class="body"><div class="note" style="font-size:16px;font-weight:700">😌 ' + esc(t('osj_rest')) + '</div></div></div>';
+  var by = {}; d.places.forEach(function (p) { by[p.no] = p; });
+  var done = osjDoneSet(d), mine = (d.mine || []).filter(function (n) { return by[n]; }), got = mine.filter(function (n) { return done[n]; }).length;
+  var row = function (n) {
+    var p = by[n], fin = !!done[n];
+    return '<button type="button" class="opt' + (fin ? ' fin' : '') + '" data-osj="' + esc(n) + '"><span class="no">' + esc(p.no) + '</span><span>' + esc(osjPlaceName(p)) + '</span><span class="tick">' + (fin ? '✓' : '›') + '</span></button>';
+  };
+  var h = '<div class="card duty">' + head + (mine.length ? '<span class="r num">' + got + '/' + mine.length + '</span>' : '') + '</div><div class="body">' +
+    '<div class="note" style="font-weight:700;color:var(--text)">' + esc(t(mine.length ? 'osj_mine' : 'osj_none')) + '</div>' + mine.map(row).join('');
+  var pre = d.pre && Array.isArray(d.pre.nos) ? d.pre.nos.filter(function (n) { return by[n] && !done[n]; }) : [];
+  if (pre.length) h += '<div class="note" style="font-weight:700;color:var(--amber)">📅 ' + esc(t('osj_by', { d: osjMd(d.pre.by) })) + '</div>' + pre.map(row).join('');
+  return h + more + '</div></div>';
+}
+function ensureOsjFrame() {
+  var wrap = $('osjWrap'), old = wrap.querySelector('iframe'), go = S.osjGo || '';
+  $('osjBack').textContent = '‹ ' + t('tab_att');
+  if (old) {
+    // ことばを変えた・圏外で読み込めなかった時は開き直す（中身がおそうじでなければ再読み込み）
+    var ok = false; try { ok = !!(old.contentDocument && old.contentDocument.getElementById('osjRoot') && old.contentWindow.osjGo); } catch (e) {}
+    if (ok && old.getAttribute('data-lang') === LANG) { if (S.osjGo !== null) { try { old.contentWindow.osjGo(go); } catch (e) {} S.osjGo = null; } return; }
+    wrap.removeChild(old);
+  }
+  var f = document.createElement('iframe');
+  f.title = 'おそうじ';
+  f.setAttribute('data-lang', LANG);
+  f.src = OSJ_URL + '?embed=1&lang=' + encodeURIComponent(LANG) + (go ? '&go=' + encodeURIComponent(go) : '');
+  S.osjGo = null;
+  wrap.appendChild(f);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  ユーティリティ
+// ═══════════════════════════════════════════════════════════════
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function ppNow() { var n = new Date(); return new Date(n.getTime() + (7 * 60 + n.getTimezoneOffset()) * 60000); }
+function ppDate(offsetDays) { var d = ppNow(); d.setDate(d.getDate() + (offsetDays || 0)); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function hhmm(d) { return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+function toMin(s) { var p = String(s || '0:0').split(':'); return (+p[0] || 0) * 60 + (+p[1] || 0); }
+function hms(sec) { sec = Math.max(0, Math.floor(sec)); return [Math.floor(sec / 3600), Math.floor(sec % 3600 / 60), sec % 60].map(function (n) { return String(n).padStart(2, '0'); }).join(':'); }
+function fmtDur(sec) { return Math.round(sec / 60) + ' ' + t('minutes'); }
+var toastTimer;
+// 端末への保存に失敗した時の表示（2026-11-09）: 原因の名前（例: QuotaExceededError）も出して、スクショで原因が分かるようにする
+function idbFail() { var n = Outbox.lastError ? Outbox.lastError() : ''; toast('⚠ IndexedDB' + (n ? ' · ' + n : ''), 'warn'); }
+function toast(msg, kind) {
+  var el = $('toast'), bar = $('bar'), tabs = $('tabs');
+  // 下の操作バー（作業中）かタブ（ホーム）のすぐ上に出す＝押そうとしているボタンに重ねない（2026-11-05 デザインレビュー）
+  var under = (!bar.hidden && bar.offsetHeight) || (!tabs.hidden && tabs.offsetHeight) || 0;
+  el.style.bottom = (under + 12) + 'px';
+  el.textContent = msg; el.className = 'toast show ' + (kind || ''); clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.className = 'toast'; }, 2800);
+}
+function openUrl(u) { if (!u) return; try { if (SURFACE === 'telegram' && TG.openLink) { TG.openLink(u); return; } } catch (e) {} window.open(u, '_blank'); }
+function mapUrl(place) { if (!place) return ''; return /^https?:\/\//.test(place) ? place : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(place); }
+function placeText(place) { if (!place) return '—'; return /^https?:\/\//.test(place) ? '📍 Google Maps' : place; }
+function readShrunk(file, cb, maxSide, quality) {
+  var fr = new FileReader();
+  fr.onload = function () {
+    var im = new Image();
+    im.onload = function () {
+      var max = maxSide || 1200, sc = Math.min(1, max / Math.max(im.width, im.height));
+      var c = document.createElement('canvas'); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); cb(c.toDataURL('image/jpeg', quality || 0.72));
+    };
+    im.onerror = function () { cb(fr.result); }; im.src = fr.result;
+  };
+  fr.readAsDataURL(file);
+}
+function fetchJSON(url, ms) {
+  var ctrl = window.AbortController ? new AbortController() : null;
+  var to = setTimeout(function () { if (ctrl) ctrl.abort(); }, ms || 25000);
+  return fetch(url, { signal: ctrl ? ctrl.signal : undefined }).then(function (r) { return r.json(); })
+    .then(function (j) { clearTimeout(to); return j; }, function (e) { clearTimeout(to); throw e; });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  予約一覧（booking_today）→ 画面用の仕事
+// ═══════════════════════════════════════════════════════════════
+function mapBooking(b) {
+  var menu = [];
+  if (b.planLetter) menu.push('WASH');
+  String(b.options || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean).forEach(function (c) { if (menu.indexOf(c) < 0) menu.push(c); });
+  var st = String(b.status || '');
+  return {
+    id: b.bookingId, bookingId: b.bookingId, date: b.date, time: b.startTime || '', end: b.endTime || '', name: b.customerName || '',
+    place: b.location || '', store: b.serviceType === '店舗', car: b.carModel || '', plate: b.plate || '',
+    size: String(b.vehicleType || '').indexOf('SUV') >= 0 ? 'SUV' : 'SEDAN', menu: menu, chatId: b.chatId || '',
+    amount: Number(b.amount) || 0, campaign: !!b.manualCampaign,
+    src: b.source || '', room: b.room || '',   // 2026-10-15: 専用QR（流入元・Picasso 等）と部屋番号
+    address: b.address || '', placeNote: b.placeNote || '',   // 2026-10-29: 住所の文字・場所のメモ（古いサーバーは空）
+    status: (st === '作業完了' || st === '完了') ? 'done' : (st === '作業中' ? 'working' : 'wait')
+  };
+}
+function applyToday(res) {
+  var today = ppDate(0), tom = ppDate(1);
+  S.caps = (res && res.caps) || {};   // サーバーの対応（pre_photo = 写真を先に受け取れる・2026-11-13）
+  var list = (res && res.bookings || []).map(mapBooking);
+  S.items = list.filter(function (i) { return i.date === today; });
+  S.tomorrow = list.filter(function (i) { return i.date === tom; });
+  // 2026-10-31: カレンダーに手で入れた予定（見るだけ・古いサーバーは無し）
+  var cal = Array.isArray(res && res.calendar) ? res.calendar : [];
+  S.calToday = cal.filter(function (n) { return n && n.date === today; });
+  S.calTom = cal.filter(function (n) { return n && n.date === tom; });
+}
+function allToday() {
+  var today = ppDate(0);
+  return S.items.concat(S.local.filter(function (l) { return l.date === today; }))
+    .sort(function (a, b) { return toMin(a.time) - toMin(b.time); });
+}
+function isDone(i) { return i.status === 'done' || !!S.done[i.id]; }
+
+function loadAttendance() {
+  if (!canPunch()) return Promise.resolve();
+  var today = ppDate(0);
+  return Promise.all([
+    postOps('attendance_today', { chatId: ME.chatId }).then(function (r) {
+      if (r && r.ok) {
+        // 端末だけの打刻（未送信）があればそちらを優先
+        S.att.clockIn = S.att.localIn || r.clockIn || '';
+        S.att.clockOut = S.att.localOut || r.clockOut || '';
+        Outbox.kvSet('att:' + today, S.att);
+      }
+    }).catch(function () {})
+  ]);
+}
+
+function loadData(manual) {
+  S.load = S.items.length ? S.load : 'loading';
+  var p1 = fetchJSON(GAS_URL + '?action=menu_prices').then(function (m) {
+    if (m && m.status === 'ok') { applyMenu(m); Outbox.kvSet('menu', m); }
+  }).catch(function () {});
+  var p2 = fetchJSON(GAS_URL + '?action=booking_today').then(function (r) {
+    if (!r || r.status !== 'ok') throw new Error((r && r.message) || 'load failed');
+    applyToday(r); S.load = 'ok'; Outbox.kvSet('today', { at: Date.now(), res: r });
+  }).catch(function () { S.load = S.items.length ? 'cached' : 'failed'; });
+  var p3 = loadMe().then(function () { return Promise.all([loadAttendance(), loadDuty()]); });
+  // 提携店の一覧（「どの提携店？」の選択肢・2026-10-22）
+  var p4 = fetchJSON(GAS_URL + '?action=field_partner_shops').then(function (r) {
+    if (r && r.status === 'ok' && Array.isArray(r.shops)) { S.shops = r.shops; Outbox.kvSet('shops', r.shops); }
+    // レジデンス等（Picasso など・Before/After をその提携先グループへ・2026-10-31）。古いサーバーは無し
+    // サーバーの一時的な不調で空が返っても、端末に保存した一覧は消さない
+    if (r && r.status === 'ok' && Array.isArray(r.residences) && (r.residences.length || !S.residences.length)) { S.residences = r.residences; Outbox.kvSet('residences', r.residences); }
+  }).catch(function () {});
+  // ナンバーの候補（前に来たお客さんの車・2026-12-02）。古いサーバーは無し。空が返っても端末の一覧は消さない
+  var p5 = fetchJSON(GAS_URL + '?action=field_plates').then(function (r) {
+    if (r && r.status === 'ok' && Array.isArray(r.plates) && (r.plates.length || !S.plates.length)) { S.plates = r.plates; Outbox.kvSet('plates', r.plates); }
+  }).catch(function () {});
+  return Promise.all([p1, p2, p3, p4, p5]).then(function () {
+    if (S.view === 'home') render();
+    else if (S.view === 'new' && $('njSug')) njRefreshSug();
+    else if (S.view === 'shoppick' && $('sjList')) { $('sjList').innerHTML = sjListHtml(); bindSjList(); }
+    else if (S.view === 'shopnew' && $('sjSug')) { $('sjSug').innerHTML = sjSugHtml(); bindSjSug(); }
+    if (manual) toast(S.load === 'ok' ? '✓ ' + t('refresh') : t('load_failed'), S.load === 'ok' ? 'ok' : 'warn');
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  絵（撮影ガイド・傷マップ）
+// ═══════════════════════════════════════════════════════════════
+var SIDE = '<path d="M4 22h40M7 22v-4l5-6h16l7 6h6v4"/><path d="M13 12l-2 6h22l-6-6"/><circle cx="14" cy="23" r="3.2"/><circle cx="36" cy="23" r="3.2"/>';
+var G = {
+  front: '<svg viewBox="0 0 48 32" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 26V15l5-8h22l5 8v11z"/><path d="M14 9l-3 6h26l-3-6z"/><circle cx="14" cy="20" r="2.4"/><circle cx="34" cy="20" r="2.4"/><path d="M20 22h8"/></svg>',
+  rear:  '<svg viewBox="0 0 48 32" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 26V15l5-8h22l5 8v11z"/><path d="M14 9l-3 6h26l-3-6z"/><rect x="10" y="18" width="6" height="3"/><rect x="32" y="18" width="6" height="3"/><rect x="19" y="20" width="10" height="4"/></svg>',
+  left:  '<svg viewBox="0 0 48 32" fill="none" stroke="currentColor" stroke-width="1.5">' + SIDE + '</svg>',
+  right: '<svg viewBox="0 0 48 32" fill="none" stroke="currentColor" stroke-width="1.5"><g transform="translate(48 0) scale(-1 1)">' + SIDE + '</g></svg>',
+  glass: '<svg viewBox="0 0 48 32" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 26V15l5-8h22l5 8v11z"/><path d="M14 9l-3 6h26l-3-6z" fill="currentColor" fill-opacity=".35"/></svg>',
+  hlL:   '<svg viewBox="0 0 48 32" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 26V15l5-8h22l5 8v11z"/><path d="M14 9l-3 6h26l-3-6z"/><circle cx="14" cy="20" r="3.6" fill="currentColor" fill-opacity=".55"/><circle cx="34" cy="20" r="2.4"/></svg>',
+  hlR:   '<svg viewBox="0 0 48 32" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 26V15l5-8h22l5 8v11z"/><path d="M14 9l-3 6h26l-3-6z"/><circle cx="14" cy="20" r="2.4"/><circle cx="34" cy="20" r="3.6" fill="currentColor" fill-opacity=".55"/></svg>',
+  seatF: '<svg viewBox="0 0 48 32" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16 4h8l1 14h8l1 8H14z"/><circle cx="36" cy="10" r="5"/><path d="M36 10l3-2"/></svg>',
+  seatR: '<svg viewBox="0 0 48 32" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 8h36v10H6zM4 18h40v7H4z"/></svg>'
+};
+var CAR_TOP = '<svg viewBox="0 0 200 100" fill="none" stroke="#5c6675" stroke-width="2"><rect x="22" y="14" width="156" height="72" rx="26" fill="#fff"/><path d="M60 22h80M60 78h80" stroke-dasharray="3 3"/><path d="M62 30q38-8 76 0v40q-38 8-76 0z" fill="#dfe6ee"/><rect x="30" y="8" width="18" height="10" rx="3" fill="#fff"/><rect x="152" y="8" width="18" height="10" rx="3" fill="#fff"/><rect x="30" y="82" width="18" height="10" rx="3" fill="#fff"/><rect x="152" y="82" width="18" height="10" rx="3" fill="#fff"/><text x="18" y="54" font-size="9" fill="#98a2b3" text-anchor="end" font-family="sans-serif">F</text><text x="182" y="54" font-size="9" fill="#98a2b3" font-family="sans-serif">R</text></svg>';
+
+// 撮影枠: 外装4面が必須（D7）。GLASS・ヘッドライトは 2026-10-27 からメニューにあれば必須（photoRule 2 の仕事だけ。古い下書きは任意のまま）・座席は任意
+// お店の仕事は枠を出すが全部任意（2026-10-28 Daisuke「写真は入れてほしいけど必須でなくていい」。傷の写真は sjDamageReady で今までどおり必須）
+function shotsFor(job, phase) {
+  var must = job.mode !== 'shop';
+  var s = [
+    { id: phase + '_F', g: 'front', tk: 'side_front', req: must },
+    { id: phase + '_B', g: 'rear',  tk: 'side_rear',  req: must },
+    { id: phase + '_L', g: 'left',  tk: 'side_left',  req: must },
+    { id: phase + '_R', g: 'right', tk: 'side_right', req: must }
+  ];
+  if (job.menu.some(function (c) { return c.indexOf('GLASS') === 0; })) s.push({ id: phase + '_G', g: 'glass', tk: 'part_windshield', req: must && job.photoRule === 2 });   // 2026-10-27 メニューにあれば必須（新しく始めた仕事だけ）
+  if (job.menu.some(function (c) { return c.indexOf('HEADLIGHT') === 0; })) { s.push({ id: phase + '_HL', g: 'hlL', tk: 'part_hl_left', req: must && job.photoRule === 2 }); s.push({ id: phase + '_HR', g: 'hlR', tk: 'part_hl_right', req: must && job.photoRule === 2 }); }
+  if (phase === 'before' && job.mode !== 'shop') { s.push({ id: 'before_IF', g: 'seatF', tk: 'part_seat_front', req: false }); s.push({ id: 'before_IR', g: 'seatR', tk: 'part_seat_rear', req: false }); }
+  return s;
+}
+// 撮った枚数: 必須の枠があれば必須の数、全部任意（お店の仕事）なら全部の枠で数える。ok = 必須がそろった
+function shotProg(shots, photos) {
+  var req = shots.filter(function (s) { return s.req; }), base = req.length ? req : shots;
+  return { got: base.filter(function (s) { return photos[s.id]; }).length, n: base.length, ok: req.every(function (s) { return photos[s.id]; }) };
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  作業中の状態（端末に保存して、閉じても続きから）
+// ═══════════════════════════════════════════════════════════════
+var draftTimer = null;
+function saveDraft() {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(function () { if (S.cur) Outbox.kvSet('draft', S.cur).catch(function () {}); }, 250);
+}
+function svcSec(s) { return ((s.acc || 0) + (s.since ? Date.now() - s.since : 0)) / 1000; }
+function totalSvcSec(c) { return Object.keys(c.svc).reduce(function (a, k) { return a + svcSec(c.svc[k]); }, 0); }
+function workSec(c) {
+  var el = c.startAt && c.endAt ? (Date.parse(c.endAt) - Date.parse(c.startAt)) / 1000 : 0;
+  return Math.max(totalSvcSec(c), Math.max(0, el - pauseSec(c)));   // 中断した時間は作業時間に入れない（2026-11-29）
+}
+// ── 作業の一時中断（2026-11-29 Run Kosal「作業の途中に中断することがある」）──
+//   中断中は今のサービスのタイマーを止め、開始〜終了の時間からも中断した分を引く。取り消し（cancelCurJob）とは別
+//   c.paused = { from, svc }（中断中だけ）・c.pauses = [{ from, to }]（済んだ中断）。端末の下書きに残るので、閉じても続きから
+function pauseSec(c) {
+  var done = (c.pauses || []).reduce(function (a, p) { return a + Math.max(0, Date.parse(p.to) - Date.parse(p.from)) / 1000; }, 0);
+  return done + (c.paused ? Math.max(0, Date.now() - Date.parse(c.paused.from)) / 1000 : 0);
+}
+function pauseJob(c) {
+  if (c.paused) return;
+  var now = Date.now(), k = c.active;
+  if (k && c.svc[k] && c.svc[k].since) { c.svc[k].acc += now - c.svc[k].since; c.svc[k].since = 0; }   // 完了にはしない（再開で同じサービスの続き）
+  c.paused = { from: new Date(now).toISOString(), svc: k || null };
+}
+function resumeJob(c) {
+  if (!c.paused) return;
+  var now = Date.now(), k = c.paused.svc;
+  (c.pauses = c.pauses || []).push({ from: c.paused.from, to: new Date(now).toISOString() });
+  c.paused = null;
+  if (k && c.active === k && c.svc[k]) c.svc[k].since = now;
+}
+function setActive(c, k) {
+  var now = Date.now();
+  if (c.active && c.svc[c.active] && c.svc[c.active].since) { c.svc[c.active].acc += now - c.svc[c.active].since; c.svc[c.active].since = 0; c.svc[c.active].done = true; }
+  c.active = k || null;
+  if (k) { c.svc[k].since = now; c.svc[k].done = false; c.svc[k].skip = false; }
+}
+
+function openItem(id) {
+  var item = allToday().concat(S.tomorrow).filter(function (i) { return i.id === id; })[0];
+  if (!item) return;
+  if (isDone(item)) { toast('✅ ' + t('jobs_done')); return; }
+  if (S.cur && S.cur.step === 'done') S.cur = null;   // 保存済みの仕事は手放す
+  if (S.cur && S.cur.job.id !== item.id && S.cur.startQueued) { toast(t('job_running'), 'warn'); S.view = 'job'; render(); return; }
+  if (S.cur && S.cur.job.id === item.id) { S.view = 'job'; render(); return; }
+  var job = JSON.parse(JSON.stringify(item));
+  job.photoRule = 2;   // 2026-10-27 の写真ルール（メニューに合わせて必須）で始めた印
+  S.cur = {
+    jobCid: Outbox.uuid(), job: job, step: 'check', checks: {}, dmg: [], noDamage: false, photos: {}, shotIdx: 0,
+    svc: {}, active: null, startAt: null, endAt: null, pay: '', amount: job.amount || priceOf(job), src: '', startQueued: false, test: TEST, paused: null, pauses: []
+  };
+  job.menu.forEach(function (c) { S.cur.svc[c] = { acc: 0, since: 0, done: false, skip: false }; });
+  S.cur.pre = preOn(); S.cur.pc = {};   // 写真を撮ったそばから送る作業か（始めた時に決めて、途中で変えない）・枠ごとの写真の送信ID
+  if (job.mode === 'shop') sjInitCur(S.cur, job);   // お店の仕事（2026-10-27）
+  saveDraft();
+  S.view = 'job'; render(); window.scrollTo(0, 0);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  送信（送信待ち箱へ）
+// ═══════════════════════════════════════════════════════════════
+function basePayload(c) {
+  var j = c.job, codes = j.menu.filter(function (k) { return !(c.svc[k] && c.svc[k].skip); });
+  var glass = codes.filter(function (k) { return k.indexOf('GLASS') === 0; })[0] || '';
+  return {
+    name: j.name || '', building: j.store ? 'Samurai Motors' : (j.src || j.place || ''), room: j.room || '', carModel: j.car || '', plate: j.plate || '',
+    plan: codes.indexOf('WASH') >= 0 ? 'SAMURAI WASH (W)' : '', glassOption: glass,
+    optionCodes: codes.filter(function (k) { return k !== 'WASH'; }),
+    vehicleType: j.size === 'SUV' ? 'SUV' : 'セダン', bookingId: j.bookingId || '', linkToken: custLinkJob(c) ? j.linkToken : '', surface: SURFACE
+  };
+}
+// ── 写真を撮ったそばから送る（2026-11-13・サーバー v7/JobPhotoPre.gs）──
+//   開始を押してすぐスマホをしまっても届くように、写真は撮った時に1枚ずつ送っておき、開始・終了は写真の番号だけの軽い送信にする。
+//   サーバーと outbox.js の両方が対応している時だけ（片方が古い時は今までどおり、開始・終了に写真を入れて送る）
+function preOn() { return !!(S.caps && S.caps.pre_photo && Outbox.caps && Outbox.caps.deps); }
+var JOB_PHOTO_MAX = 1080, JOB_PHOTO_Q = 0.66;   // 作業の写真の大きさ（長辺・画質）。レシート・車台番号は今までどおり
+/** 写真1枚を送信待ち箱へ。holder[key] に送信IDを残す（撮り直しは新しいIDにして、まだ送っていない古い方は捨てる） */
+function preQueue(c, phase, slot, holder, key, img) {
+  if (!c || !c.pre || !img) return;
+  var old = holder[key], cid = Outbox.uuid();
+  holder[key] = cid; saveDraft();
+  Outbox.enqueue('job_photo', { client_id: cid, job_client_id: c.jobCid, request_id: cid, phase: phase, slot: slot, photoBase64: img })
+    .catch(function () { if (holder[key] === cid) { delete holder[key]; saveDraft(); } });   // 保存できない時は、開始・終了に写真を入れて送る（今までの形）
+  if (old) Outbox.all().then(function (list) {
+    var r = list.filter(function (x) { return x.client_id === old; })[0];
+    if (r && r.status !== 'sent' && r.status !== 'sending') Outbox.drop(old);
+  }).catch(function () {});
+}
+/**
+ * 写真の振り分け: 先に送ってある写真は番号（deps）、そうでない写真は本文（photos）へ。
+ *   box = 送信待ち箱の中身（Outbox.all）。開始・終了を箱に入れる時に決め直す（コードレビュー [H2][M2]）:
+ *     - 先送りが今は使えない（サーバーを戻した・outbox.js が古い）→ 全部を本文へ
+ *     - 写真の記録が箱に無い（端末の保存が消えた等）→ その写真は本文へ（写真を落とさない）
+ */
+function photoSplit(c, box) {
+  var o = { deps: [], photos: [], inline: [] }, pre = !!c.pre && preOn(), inBox = {};
+  (box || []).forEach(function (r) { if (r.kind === 'job_photo') inBox[r.client_id] = true; });
+  o.add = function (img, slot, pcid) {
+    if (!img) return;
+    if (pre && pcid && inBox[pcid]) o.deps.push({ slot: slot, cid: pcid }); else { o.photos.push(img); o.inline.push(slot); }
+  };
+  o.slots = function () { return o.deps.map(function (d) { return d.slot; }).concat(o.inline); };   // サーバーが並べる順（先送り → 本文）
+  return o;
+}
+function boxList() { return Outbox.all().catch(function () { return []; }); }
+function queueStart(c) { return boxList().then(function (box) { return queueStartWith(c, box); }); }
+function queueStartWith(c, box) {
+  var shots = shotsFor(c.job, 'before'), ps = photoSplit(c, box), pc = c.pc || {};
+  shots.forEach(function (s) { ps.add(c.photos[s.id], s.id.replace('before_', ''), pc[s.id]); });
+  c.dmg.forEach(function (d, i) { ps.add(d.img, 'D' + (i + 1), d.pcid); });
+  if (c.mode === 'shop') ps.add(c.vinImg, 'V', pc.vin);   // 車台番号の写真（お店の仕事）
+  var photos = ps.photos, slots = ps.slots();
+  var p = basePayload(c);
+  p.client_id = c.jobCid; p.job_client_id = c.jobCid; p.request_id = c.jobCid;
+  p.amount = c.job.bookingId ? (c.job.amount || '') : '';
+  p.startTime = c.startAt; p.beforePhotos = photos;
+  p.v2 = { checks: c.checks, no_damage: !c.dmg.length && !!c.noDamage, photo_slots: slots,
+           damage: c.dmg.map(function (d, i) { return { x: d.x, y: d.y, memo: d.memo || '', photo: d.img ? 'D' + (i + 1) : '' }; }),
+           shop_id: (c.shopAtStart && !c.job.bookingId) ? (c.shop || '') : '',   // 始める前に選んだ店（2026-10-25）
+           residence_id: !c.job.bookingId ? (c.job.resId || '') : '',   // 始める前に選んだレジデンス等（Before をその提携先グループへ・2026-10-31）
+           residence_who: !c.job.bookingId ? (c.job.resWho || '') : '',   // 住人 resident / スタッフ staff
+           customer_ref: custLinkJob(c) ? (c.job.custRef || '') : '' };   // ナンバーの候補から選んだお客さん（顧客ID）。サーバーが「このナンバーのお客さん」と照らして、合った時だけ写真を届ける（2026-12-02）
+  if (c.mode === 'shop') {   // お店の仕事（2026-10-27）。サーバーは知らない項目を v2記録(JSON) に残すだけ
+    p.v2.mode = 'shop'; p.v2.who = c.who; p.v2.agreed_price = sjNum(c.price); p.v2.repainted = c.repaint || ''; p.v2.new_shop_name = c.newShop ? c.shopName : '';
+  }
+  if (!ps.deps.length) return Outbox.enqueue('job_start', p);
+  // 先に送った写真がまだ送り切れていない時だけ、文字だけの知らせを先に出す（管理グループへ「写真はあとから届きます」）
+  return Promise.resolve(box).then(function (list) {
+    var sent = {}; list.forEach(function (r) { if (r.status === 'sent') sent[r.client_id] = true; });
+    if (ps.deps.every(function (d) { return sent[d.cid]; })) return null;
+    var n = JSON.parse(JSON.stringify(p)), nid = Outbox.uuid();
+    n.client_id = nid; n.request_id = nid; n.beforePhotos = [];
+    return Outbox.enqueue('job_start_notice', n, { now: true }).catch(function () {});   // 写真の送信と並行してすぐ出す。知らせが入らなくても開始そのものは入れる
+  }).then(function () { return Outbox.enqueue('job_start', p, { deps: ps.deps }); });
+}
+// 2026-10-25 支払いの区分: 提携店の仕事（紹介客 shopref・店の車 shop）は店を選ぶと 当社の受け取り＝定価×(100−店の率)% を入れる（直せる）
+function isShopPay(pt) { return pt === 'shop' || pt === 'shopref'; }
+function listPriceOf(c) { return Number(c.job.listAmount || c.job.amount || priceOf(c.job)) || 0; }   // listAmount = レジデンス等の割引前の定価（割引額を売上に残すため・2026-11-03）
+function shopRateOf(id) {
+  var sp = (S.shops || []).filter(function (x) { return x.id === id; })[0];
+  var r = sp && sp.rate !== undefined && sp.rate !== '' ? Number(sp.rate) : 30;
+  return isNaN(r) ? 30 : r;
+}
+function applyShopAmount(c) {
+  if (c.pay === 'free') return;
+  if (isShopPay(c.pay) && c.shop) {
+    c.list = listPriceOf(c); c.rate = shopRateOf(c.shop);
+    c.amount = Math.round(c.list * (100 - c.rate)) / 100;
+  } else if (c.list) {   // 店の仕事から別の区分に変えた時は定価に戻す
+    c.amount = c.list; c.list = 0; c.rate = null;
+  } else if (!c.amount) c.amount = Number(c.job.amount) || listPriceOf(c);   // 空にした時は初期値（レジデンス等は割引後）に戻す
+}
+function canSavePay(c) { return !!c.pay && c.pay !== 'cash' && !(isShopPay(c.pay) && !c.shop) && (c.pay === 'free' || (Number(c.amount) > 0 && Number(c.amount) <= 2000)); }   // 無料以外は金額が要る
+function queueEnd(c) { return boxList().then(function (box) { return queueEndWith(c, box); }); }
+// 終了の送信の様子（v2記録の end.send に残る・2026-12-01 LEXUS RX350 の終了が遅れて届いたが、理由をシートから追えなかった）
+//   saved_at = 保存・送るを押した時刻／online・net = その時の電波の様子（分かる端末だけ）
+//   photos = 作業後の写真ごと（保存・送るを押した時点の様子）: q 箱に入れた時刻・s 届いた時刻・n 試した回数・pf 失敗の回数・e 最後のエラー
+//   押した後の送り直しは outbox.js が送るたびに付ける end.send_try（何回目・前回のエラー・届いていない写真の枚数）で追う
+//   個人の情報は入れない。サーバーは知らない項目をそのまま残すだけ
+function endSendLog(box, deps) {
+  var byId = {}, nav = (typeof navigator !== 'undefined' && navigator) || {}, conn = nav.connection || {};
+  (box || []).forEach(function (r) { byId[r.client_id] = r; });
+  return {
+    saved_at: new Date().toISOString(), online: nav.onLine !== false, net: String(conn.effectiveType || '').slice(0, 8),
+    photos: (deps || []).slice(0, 12).map(function (d) {
+      var r = byId[d.cid] || {};
+      return { slot: d.slot, st: String(r.status || ''), q: r.created_at || '', s: r.sent_at || '', n: r.attempts || 0, pf: r.pfails || 0, e: String(r.last_error || '').slice(0, 60) };
+    })
+  };
+}
+function queueEndWith(c, box) {
+  var shots = shotsFor(c.job, 'after'), ps = photoSplit(c, box), pc = c.pc || {};
+  shots.forEach(function (s) { ps.add(c.photos[s.id], s.id.replace('after_', ''), pc[s.id]); });
+  var photos = ps.photos, slots = ps.slots();
+  var p = basePayload(c), endId = c.endCid || (c.endCid = Outbox.uuid()), times = {};   // 同じ作業の終了は同じ client_id（2026-10-27）
+  Object.keys(c.svc).forEach(function (k) { if (!c.svc[k].skip) times[k] = Math.round(svcSec(c.svc[k])); });
+  p.client_id = endId; p.job_client_id = c.jobCid; p.request_id = endId;
+  p.amount = c.pay === 'free' ? 0 : (Number(c.amount) || 0);
+  p.endTime = c.endAt; p.duration = Math.round(workSec(c) / 60); p.afterPhotos = photos;
+  p.v2 = { service_times: times, services_done: Object.keys(times), payment_type: c.pay, source: c.src,
+           shop_id: (c.src === 'shop' || isShopPay(c.pay)) ? (c.shop || '') : '',
+           list_price: isShopPay(c.pay) && c.list ? c.list : listPriceOf(c), shop_rate: isShopPay(c.pay) && c.rate != null ? c.rate : '',
+           duration_sec: Math.round(workSec(c)), work_start: c.startAt, work_end: c.endAt, photo_slots: slots,
+           pause_sec: Math.round(pauseSec(c)), pauses: c.pauses || [],   // 中断（2026-11-29）。duration_sec は中断を引いた後
+           residence_id: !c.job.bookingId ? (c.job.resId || '') : '', residence_who: !c.job.bookingId ? (c.job.resWho || '') : '' };   // 開始の記録が無い時の控え（2026-10-31）
+  if (c.mode === 'shop') { p.v2.mode = 'shop'; p.v2.price_mode = 'agreed'; p.v2.agreed_price = sjNum(c.price); p.v2.guide_price = sjGuide(c.job, c.who, c.rate); p.v2.new_shop_name = c.newShop ? c.shopName : ''; }
+  p.v2.send = endSendLog(box, ps.deps);   // 終了が遅れた時に、あとからシートで理由を追えるように（2026-12-01）
+  // 先に下書きへ endCid を保存（送信待ち箱に入れた後に落ちても、同じ client_id で上書きされるだけ）
+  //   下書きの保存に失敗しても、記録そのものは箱に入れる（endCid は画面の中に残っている・2026-11-09）
+  return Outbox.kvSet('draft', c).catch(function () {}).then(function () { return Outbox.enqueue('job_end', p, ps.deps.length ? { deps: ps.deps } : null); });
+}
+
+function getGps() {
+  return new Promise(function (resolve) {
+    if (!navigator.geolocation) { resolve(null); return; }
+    var done = false, fin = function (v) { if (!done) { done = true; resolve(v); } };
+    setTimeout(function () { fin(null); }, 8000);
+    try {
+      navigator.geolocation.getCurrentPosition(function (p) {
+        fin({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy });
+      }, function () { fin(null); }, { enableHighAccuracy: true, timeout: 7000, maximumAge: 60000 });
+    } catch (e) { fin(null); }
+  });
+}
+function doPunch(type) {
+  if (type === 'out' && !window.confirm(t('confirm_out'))) return;
+  var at = new Date().toISOString(), tm = hhmm(ppNow());
+  var btn = $('punch'); if (btn) btn.disabled = true;
+  getGps().then(function (gps) {
+    S.gps = gps ? 'ok' : 'ng';
+    var data = { client_id: Outbox.uuid(), chatId: ME.chatId, at: at, gps: gps };
+    if (ME.via === 'link') data.k = ME.key; else data._tgInitData = TG.initData;
+    return Outbox.enqueue('punch_' + type, data, { url: OPS_URL, after: type === 'out' ? (S.att.inCid || '') : '' }).then(function () {
+      if (type === 'in') { S.att.clockIn = tm; S.att.localIn = tm; S.att.inCid = data.client_id; } else { S.att.clockOut = tm; S.att.localOut = tm; }
+      if (TEST) S.att.test = true;   // テストの打刻（テストモードを終える時に消す）
+      Outbox.kvSet('att:' + ppDate(0), S.att);
+      toast((type === 'in' ? '🟢 ' : '🔴 ') + t('punch_saved') + ' ' + tm, 'ok');
+      render();
+    });
+  }).catch(function () { if (btn) btn.disabled = false; idbFail(); });
+}
+// ═══════════════════════════════════════════════════════════════
+//  経費（試作の9ボタン → 経費マスターの分類。2026-10-08 Step 2）
+//  現場スタッフの支出はサーバー側で「前払い金」に固定される（ExpenseManager.gs）
+// ═══════════════════════════════════════════════════════════════
+var EXP_ITEMS = [
+  { k: 'it_fuel',    ic: '⛽', cat: '車両費',     ja: 'ガソリン' },
+  { k: 'it_chem',    ic: '🧴', cat: '洗車資材費', ja: '洗車の薬' },
+  { k: 'it_tools',   ic: '🧽', cat: '洗車資材費', ja: '洗車の道具' },
+  { k: 'it_bike',    ic: '🛵', cat: '車両費',     ja: 'バイクの修理' },
+  { k: 'it_parking', ic: '🅿️', cat: '旅費交通費', ja: '駐車代・通行料' },
+  { k: 'it_flyer',   ic: '🖨', cat: '広告宣伝費', ja: 'チラシ印刷' },
+  { k: 'it_phone',   ic: '📱', cat: '通信費',     ja: '電話代' },
+  { k: 'it_util',    ic: '💡', cat: '水道光熱費', ja: '店の電気・水道' },
+  { k: 'it_other',   ic: '📦', cat: 'その他',     ja: 'その他' }
+];
+function expItemOf(k) { return EXP_ITEMS.filter(function (i) { return i.k === k; })[0] || EXP_ITEMS[EXP_ITEMS.length - 1]; }
+var CUR_SYM = { USD: '$', KHR: '៛' };
+var EXP_ASK_USD = 100, EXP_ASK_KHR = 500;   // これ以上のドル・これ未満のリエルは「合っていますか？」を1回出す
+function renderExpense() {
+  var html = stripsHtml();
+  if (!canPunch()) { $('main').innerHTML = html + punchHtml(); bindStrips(); return; }
+  var e = S.exp, it = expItemOf(e.item);
+  html += '<div class="card"><div class="band">🧾 ' + t('tab_expense') + '</div><div class="body">' +
+    '<div class="receipt ' + (e.img ? 'has' : '') + '">' + (e.img ? '<img src="' + e.img + '" alt="">' : '<span class="ic">🧾</span><span>' + t('exp_receipt') + '</span>') +
+      '<input type="file" accept="image/*" capture="environment" id="rcpt"></div>' +
+    '<div class="big-amt"><input type="number" inputmode="decimal" step="any" min="0" id="expAmt" placeholder="0" value="' + esc(e.amt) + '"><span>' + CUR_SYM[e.cur] + '</span></div>' +
+    '<div class="row2">' + ['USD', 'KHR'].map(function (c) {
+      return '<button type="button" class="opt center ' + (e.cur === c ? 'on' : '') + '" data-cur="' + c + '" style="min-height:48px">' + c + ' ' + CUR_SYM[c] + '</button>';
+    }).join('') + '</div>' +
+    '<div class="items">' + EXP_ITEMS.map(function (i) {
+      return '<button type="button" class="item ' + (e.item === i.k ? 'on' : '') + '" data-item="' + i.k + '"><span class="ic">' + i.ic + '</span><span class="nm">' + t(i.k) + '</span></button>';
+    }).join('') + '</div>' +
+    '<div class="item-ex">' + it.ic + ' ' + t(it.k + '_ex') + '</div>' +
+    (e.item === 'it_other' ? '<input class="memo-in" id="expMemo" value="' + esc(e.memo) + '" placeholder="✏️ ' + esc(t('memo_required')) + '">' : '') +
+    '<button type="button" class="btn" id="expSave">💾 ' + t('btn_save') + '</button></div></div>';
+  // 最近の登録（この端末から保存したもの。✅=送信済み ⏳=未送信）
+  if (S.expHist.length) {
+    html += '<div class="card"><div class="band">🕘 ' + t('exp_recent') + '</div><div class="body">' + S.expHist.slice(0, 10).map(function (h) {
+      var i = expItemOf(h.item);
+      return '<div class="exp-row"><span><span class="num">' + esc(h.d) + '</span> · ' + i.ic + ' ' + t(i.k) + (h.memo ? ' · ' + esc(h.memo) : '') + (h.img ? ' 🧾' : '') + '</span><b class="num">' +
+        (h.sent || S.expSent[h.cid] ? '✅ ' : '⏳ ') + (h.cur === 'KHR' ? Number(h.a).toLocaleString() + '៛' : h.a + '$') + '</b></div>';
+    }).join('') + '</div></div>';
+  }
+  $('main').innerHTML = html;
+  bindStrips();
+  $('rcpt').onchange = function () { var f = this.files[0]; if (!f) return; S.exp.amt = $('expAmt').value; readShrunk(f, function (u) { S.exp.img = u; renderExpense(); }); };
+  $('expAmt').oninput = function () { S.exp.amt = this.value; };
+  document.querySelectorAll('[data-cur]').forEach(function (b) { b.onclick = function () { S.exp.amt = $('expAmt').value; S.exp.cur = b.getAttribute('data-cur'); renderExpense(); }; });
+  document.querySelectorAll('[data-item]').forEach(function (b) { b.onclick = function () { S.exp.amt = $('expAmt').value; S.exp.item = b.getAttribute('data-item'); renderExpense(); }; });
+  var mi = $('expMemo'); if (mi) mi.oninput = function () { S.exp.memo = mi.value; };
+  $('expSave').onclick = saveExpense;
+}
+function saveExpense() {
+  var e = S.exp, it = expItemOf(e.item), a = parseFloat(String($('expAmt').value || '').replace(',', '.'));
+  if (!(a > 0)) { toast(t('exp_amount_req'), 'warn'); $('expAmt').focus(); return; }
+  var memo = e.item === 'it_other' ? String(e.memo || '').trim() : '';
+  if (e.item === 'it_other' && !memo) { toast('✏️ ' + t('memo_required'), 'warn'); var m = $('expMemo'); if (m) m.focus(); return; }
+  // 通貨の取りちがえの確認（2026-11-20）。文は校閲済みの sj_off_q0 を使い、記号だけ入れかえる
+  if (((e.cur === 'USD' && a >= EXP_ASK_USD) || (e.cur === 'KHR' && a < EXP_ASK_KHR)) && !window.confirm(t('sj_off_q0', { v: a }).replace('$', CUR_SYM[e.cur]))) { $('expAmt').focus(); return; }
+  if (!e.img && !window.confirm(t('exp_no_receipt_q'))) return;
+  var cid = Outbox.uuid(), d = ppNow();
+  var data = { client_id: cid, chatId: ME.chatId, transactionDate: ppDate(0),
+    description: e.item === 'it_other' ? memo : it.ja,
+    amount: a, currency: e.cur, category: it.cat, memo: '現場アプリ v2（' + it.k + '）',
+    photoBase64: e.img || '', photoMime: e.img ? 'image/jpeg' : '', photoName: e.img ? 'receipt' : '' };
+  if (ME.via === 'link') data.k = ME.key; else data._tgInitData = TG.initData;
+  $('expSave').disabled = true;
+  Outbox.enqueue('expense_submit', data, { url: OPS_URL }).then(function () {
+    S.expHist.unshift({ cid: cid, d: d.getDate() + '/' + (d.getMonth() + 1), item: e.item, a: a, cur: e.cur, memo: memo, img: !!e.img, test: TEST });
+    S.expHist = S.expHist.slice(0, 30); Outbox.kvSet('exp_hist', S.expHist);
+    S.exp = { item: e.item, cur: e.cur, memo: '', img: null, amt: '' };
+    toast('📥 ' + t('exp_saved'), 'ok'); renderExpense(); window.scrollTo(0, 0);
+  }).catch(function () { $('expSave').disabled = false; idbFail(); });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  在庫タブ（毎週金曜の棚卸し・2026-12-08 Daisuke「ペーパー、スポンジの在庫棚卸しを1週間に一回」）
+//  品目は在庫管理GSS「在庫マスター」が正本（inventory_list）。数は枚数で正確に（数字・−／＋）。
+//  「送る」は送信待ち箱へ（圏外でも保存 → 電波が戻ると送る。サーバーは client_id で1回だけ登録）
+// ═══════════════════════════════════════════════════════════════
+var INV_UNIT = { '枚': 'unit_sheet', '本': 'unit_bottle', '巻': 'unit_roll', '台': 'unit_set', '個': 'unit_piece' };
+function invUnit(u) { return INV_UNIT[u] ? t(INV_UNIT[u]) : (u || ''); }
+function invName(it) { return LANG === 'km' ? (it.nameKm || it.nameJa) : (it.nameJa || it.nameKm); }
+function invLoad() {
+  if (!S.inv) S.inv = { items: null, counts: {}, err: false, loading: false, lastAt: '' };
+  var v = S.inv;
+  if (v.loading) return;
+  v.loading = true;
+  Promise.all([Outbox.kvGet('inv_items'), Outbox.kvGet('inv_draft')]).then(function (r) {
+    if (!v.items && r[0] && Array.isArray(r[0].items)) { v.items = r[0].items; v.lastAt = r[0].lastAt || ''; }
+    if (r[1] && typeof r[1] === 'object') v.counts = r[1];
+    if (S.tab === 'stock') renderStock();
+    var data = { chatId: ME.chatId }; if (ME.via === 'link') data.k = ME.key;
+    return postOps('inventory_list', data).then(function (res) {
+      if (!res || !res.ok || !Array.isArray(res.items)) throw new Error((res && res.error) || 'error');
+      v.items = res.items; v.lastAt = res.lastAt || ''; v.err = false;
+      Outbox.kvSet('inv_items', { items: res.items, lastAt: v.lastAt });
+    });
+  }).catch(function () { v.err = true; }).then(function () { v.loading = false; v.loaded = true; if (S.tab === 'stock' && S.view === 'home') renderStock(); });
+}
+function renderStock() {
+  var html = stripsHtml();
+  if (!canPunch()) { $('main').innerHTML = html + punchHtml(); bindStrips(); return; }
+  if (!S.inv || (!S.inv.loaded && !S.inv.loading)) invLoad();
+  var v = S.inv, items = v.items || [];
+  if (v.err) html += '<div class="strip warn"><div class="grow">📵 ' + t('stock_load_failed') + '</div><button type="button" id="invReload">' + t('refresh') + '</button></div>';
+  var done = v.lastAt && v.lastAt.substring(0, 10) >= ppDate(-6);
+  html += '<div class="card"><div class="band">📦 ' + t('stock_title') + '</div><div class="body">' +
+    '<div class="item-ex">📅 ' + t('stock_friday') + '<br>✏️ ' + t('stock_hint2') + '</div>' +
+    (done ? '<div class="item-ex">✅ ' + esc(t('stock_done_week', { d: v.lastAt.substring(5, 10).replace('-', '/') })) + '</div>' : '');
+  if (!items.length) html += '<div class="item-ex">' + (v.loading ? t('loading') : '') + '</div>';
+  items.forEach(function (it) {
+    var c = v.counts[it.id], set = c !== undefined && c !== '';
+    var low = set && it.low !== null && Number(c) <= it.low;
+    var pill = set ? (low ? '<span class="inv-pill low">' + t('stock_low') + '</span>' : '<span class="inv-pill ok">' + t('stock_ok') + '</span>')
+                   : '<span class="inv-pill no">' + t('stock_notyet') + '</span>';
+    html += '<div class="inv-row' + (low ? ' low' : '') + '"><div class="inv-ph">' + (it.photo ? '<img src="' + esc(it.photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '📦') + '</div>' +
+      '<div><div class="inv-nm">' + esc(invName(it)) + '</div>' +
+      '<div class="inv-sub">' + pill + (it.last !== null && it.last !== undefined ? '<span>' + t('stock_last') + ' <b class="num">' + esc(it.last) + '</b> ' + esc(invUnit(it.unit)) + '</span>' : '') + '</div>' +
+      '<div class="inv-ctl"><button type="button" data-invm="' + esc(it.id) + '" aria-label="−">−</button>' +
+      '<input type="number" inputmode="numeric" pattern="[0-9]*" min="0" max="9999" step="1" class="num' + (set ? ' set' : '') + '" data-inv="' + esc(it.id) + '" value="' + (set ? esc(c) : '') + '" placeholder="–">' +
+      '<button type="button" data-invp="' + esc(it.id) + '" aria-label="+">+</button><span class="u">' + esc(invUnit(it.unit)) + '</span></div></div></div>';
+  });
+  html += (items.length ? '<button type="button" class="btn" id="invSend" style="margin-top:14px">📤 ' + t('stock_send') + '</button>' : '') + '</div></div>';
+  $('main').innerHTML = html;
+  bindStrips();
+  var rl = $('invReload'); if (rl) rl.onclick = function () { v.loaded = false; v.err = false; invLoad(); renderStock(); };
+  function setCount(id, n, rerender) {
+    if (n === '' || n === null) delete v.counts[id];
+    else v.counts[id] = Math.max(0, Math.min(9999, Math.floor(Number(n) || 0)));
+    Outbox.kvSet('inv_draft', v.counts);
+    if (rerender) { var y = window.scrollY; renderStock(); window.scrollTo(0, y); }
+  }
+  document.querySelectorAll('[data-inv]').forEach(function (inp) {
+    inp.oninput = function () { setCount(inp.getAttribute('data-inv'), inp.value === '' ? '' : inp.value, false); };
+    inp.onchange = function () { setCount(inp.getAttribute('data-inv'), inp.value === '' ? '' : inp.value, true); };
+  });
+  document.querySelectorAll('[data-invm],[data-invp]').forEach(function (b) {
+    b.onclick = function () {
+      var id = b.getAttribute('data-invm') || b.getAttribute('data-invp'), it = items.filter(function (x) { return x.id === id; })[0];
+      // まだ数えていない品目は、最初の1回は前回の数（無ければ 0）を入れるだけ（押し間違いで「前回＋1」が記録されないように）
+      if (v.counts[id] === undefined) { setCount(id, it && it.last !== null && it.last !== undefined ? Number(it.last) : 0, true); return; }
+      var cur = Number(v.counts[id]);
+      setCount(id, b.hasAttribute('data-invp') ? cur + 1 : Math.max(0, cur - 1), true);
+    };
+  });
+  var sb = $('invSend'); if (sb) sb.onclick = saveStock;
+}
+function saveStock() {
+  var v = S.inv, items = v.items || [];
+  var counts = items.filter(function (it) { return v.counts[it.id] !== undefined; }).map(function (it) { return { id: it.id, count: Number(v.counts[it.id]) }; });
+  if (!counts.length) { toast('✏️ ' + t('stock_hint2'), 'warn'); return; }
+  var missing = items.length - counts.length;
+  if (missing > 0 && !window.confirm(t('stock_missing', { n: missing }))) return;
+  var cid = Outbox.uuid();
+  var data = { client_id: cid, chatId: ME.chatId, counts: counts, at: new Date().toISOString() };
+  if (ME.via === 'link') data.k = ME.key; else data._tgInitData = TG.initData;
+  $('invSend').disabled = true;
+  Outbox.enqueue('inventory_submit', data, { url: OPS_URL }).then(function () {
+    var now = ppNow(), stamp = ppDate(0) + ' ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    counts.forEach(function (c) { items.forEach(function (it) { if (it.id === c.id) it.last = c.count; }); });
+    v.lastAt = stamp; v.counts = {};
+    Outbox.kvSet('inv_items', { items: items, lastAt: stamp }); Outbox.kvDel('inv_draft');
+    toast('📥 ' + t('stock_saved'), 'ok'); renderStock(); window.scrollTo(0, 0);
+  }).catch(function () { $('invSend').disabled = false; idbFail(); });
+}
+
+// ── 管理者: スタッフ専用リンクの発行（日本語のみ・Telegram から開いたときだけ） ──
+function adminLoadStaff() {
+  S.admin = { loading: true };
+  render();
+  postOps('field_link_staff', {}).then(function (r) {
+    S.admin = r && r.ok ? { staff: r.staff } : { error: (r && (r.message || r.error)) || 'error' };
+    render();
+  }).catch(function (e) { S.admin = { error: String(e) }; render(); });
+}
+function adminIssue(staffId) {
+  postOps('field_link_issue', { targetStaffId: staffId }).then(function (r) {
+    if (!r || !r.ok) { toast('⚠ ' + ((r && (r.message || r.error)) || 'error'), 'warn'); return; }
+    S.admin.issued = { name: (r.staff.nameEn || r.staff.nameJp), link: r.link };
+    render();
+  }).catch(function (e) { toast('⚠ ' + e, 'warn'); });
+}
+// 管理者カード（スタッフには出ない）: テストモード（2026-11-05）＋ スタッフ専用リンク（Telegram で開いた時だけ）
+function adminCardHtml() {
+  if (!isAdmin() && !TEST) return '';
+  var h = '<div class="card admin"><div class="band">🛠 管理者（スタッフには出ません）</div><div class="body">' +
+    '<div class="note">' + (TEST
+      ? '🧪 <b>テストモード中</b>（このスマホだけ）'
+      : '🧪 テストモード：このスマホだけ、何も送らずにアプリを試せます。お店やお客さんに通知は飛びません。') + '</div>' +
+    '<button type="button" class="btn sm ' + (TEST ? 'testoff' : 'ghost') + '" id="testToggle">' +
+    (TEST ? 'テストモードを終わる<small>テストで始めた作業・経費・打刻はスマホから消えます</small>' : '🧪 テストモードを始める') + '</button></div></div>';
+  if (SURFACE === 'telegram' && isAdmin()) h += staffLinkCardHtml();
+  return h;
+}
+function setTestMode(on) {
+  on = !!on;
+  if (on === TEST) return;
+  var running = S.cur && S.cur.startQueued && S.cur.step !== 'done';
+  if (on && running) { toast('作業中は切り替えられません（先に終えてください）', 'warn'); return; }
+  if (on && !window.confirm('テストモードを始めますか？\nこのスマホで始めた作業・経費・打刻は、サーバーに送りません（お店・お客さん・売上・請求に出ません）。')) return;
+  if (!on && running && !window.confirm('テストモードを終わりますか？\nいま開いているテストの作業はスマホから消えます。')) return;
+  TEST = on; Outbox.setTest(on);
+  try { if (on) localStorage.setItem('sm_field_test', '1'); else localStorage.removeItem('sm_field_test'); } catch (e) {}
+  if (!on) clearTestData();
+  S.view = 'home'; S.tab = 'today'; render(); window.scrollTo(0, 0);
+  toast(on ? '🧪 テストモードを始めました' : 'テストモードを終わりました', 'ok');
+}
+// テストで始めた作業・完了の印・経費の履歴・打刻をスマホから消す（サーバーには最初から何も送っていない）
+function clearTestData() {
+  clearTimeout(draftTimer);
+  S.local = S.local.filter(function (l) { return !l.test; }); Outbox.kvSet('local', S.local);
+  if (S.cur && S.cur.test) { S.cur = null; Outbox.kvDel('draft'); }
+  Object.keys(S.done).forEach(function (k) { if (S.done[k] && S.done[k].test) delete S.done[k]; }); Outbox.kvSet('done:' + ppDate(0), S.done);
+  S.expHist = S.expHist.filter(function (x) { return !x.test; }); Outbox.kvSet('exp_hist', S.expHist);
+  if (S.att.test) { S.att = { clockIn: '', clockOut: '' }; Outbox.kvSet('att:' + ppDate(0), S.att); loadAttendance().then(function () { render(); }); }
+}
+function staffLinkCardHtml() {
+  var a = S.admin, h = '<div class="card admin"><div class="band">🔗 スタッフ専用リンク（管理者）</div><div class="body">';
+  if (!a) h += '<div class="note">ホーム画面アプリ用の専用リンクを発行します（本人の打刻に使う鍵入り）。</div><button type="button" class="btn sm ghost" id="admList">スタッフ一覧を表示</button>';
+  else if (a.loading) h += '<div class="note">⏳ ' + t('loading') + '</div>';
+  else if (a.error) h += '<div class="note">⚠ ' + esc(a.error) + '</div>';
+  else {
+    h += a.staff.map(function (st) {
+      return '<button type="button" class="btn sm ghost" data-issue="' + esc(st.staffId) + '"' + (st.hasChat ? '' : ' disabled') + '>' +
+        esc(st.nameJp || st.nameEn) + (st.hasChat ? '' : '（Chat ID 未登録）') + '</button>';
+    }).join('');
+    if (a.issued) h += '<div class="note"><b>' + esc(a.issued.name) + '</b> の専用リンク:</div><div class="diag" id="admLink">' + esc(a.issued.link) + '</div>' +
+      '<div class="row2"><button type="button" class="btn sm" id="admCopy">コピー</button><button type="button" class="btn sm green" id="admShare">Telegram で送る</button></div>' +
+      '<div class="note">リンクを知っている人は本人として打刻できます。本人以外に渡さないでください。</div>';
+  }
+  return h + '</div></div>';
+}
+function bindAdmin() {
+  var tt = $('testToggle'); if (tt) tt.onclick = function () { setTestMode(!TEST); };
+  var l = $('admList'); if (l) l.onclick = adminLoadStaff;
+  document.querySelectorAll('[data-issue]').forEach(function (b) { b.onclick = function () { adminIssue(b.getAttribute('data-issue')); }; });
+  var c = $('admCopy'); if (c) c.onclick = function () {
+    var txt = S.admin.issued.link;
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast('✓ コピーしました', 'ok'); }, function () { toast('リンクを長押ししてコピーしてください'); });
+  };
+  var sh = $('admShare'); if (sh) sh.onclick = function () {
+    var u = 'https://t.me/share/url?url=' + encodeURIComponent(S.admin.issued.link);
+    try { if (TG && TG.openTelegramLink) { TG.openTelegramLink(u); return; } } catch (e) {}
+    window.open(u, '_blank');
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  ヘッダー・帯
+// ═══════════════════════════════════════════════════════════════
+function obPill() {
+  if (S.ob.review) return '<button type="button" class="pill r" id="obPill">⚠ <span class="num">' + S.ob.review + '</span></button>';
+  if (S.ob.pending) return '<button type="button" class="pill q" id="obPill">📥 <span class="num">' + S.ob.pending + '</span></button>';
+  return '';
+}
+function renderHead() {
+  var h = $('head'), q = obPill();
+  if (S.view === 'job') {
+    var c = S.cur, order = c.mode === 'shop' ? ['before', 'check', 'work', 'after', 'confirm'] : ['check', 'before', 'work', 'after', 'close'], i = order.indexOf(c.step);
+    var dots = order.map(function (o, k) { return '<i class="' + (k < i || c.step === 'done' ? 'done' : k === i ? 'now' : '') + '"></i>'; }).join('');
+    h.innerHTML = '<button type="button" class="iconbtn" id="hBack">‹</button><div class="sp"><div class="ttl">' + (c.test ? '🧪 ' : '') + esc((c.mode === 'shop' ? c.shopName : c.job.name) || t('no_name')) + '</div><div class="sub">' + esc(c.job.car) + (c.job.plate ? ' · ' + esc(c.job.plate) : '') + '</div></div>' + q + '<div class="stepdots">' + dots + '</div>';
+    $('hBack').onclick = function () {
+      if (c.step === 'done') { S.cur = null; Outbox.kvDel('draft'); S.view = 'home'; render(); return; }
+      if (window.confirm(t('confirm_leave'))) { S.view = 'home'; render(); }
+    };
+  } else if (S.view === 'shoppick' || S.view === 'shopnew' || S.view === 'shopjob') {
+    var st = S.view === 'shopjob' ? (S.sj && S.sj.shopName) || t('sj_mode') : (S.view === 'shopnew' ? t('sj_new_name') : t('sj_pick'));
+    h.innerHTML = '<button type="button" class="iconbtn" id="hBack">‹</button><div class="sp"><div class="ttl">' + esc(st) + '</div>' + (S.view === 'shopjob' ? '<div class="sub">' + t('sj_mode') + '</div>' : '') + '</div>' + q;
+    $('hBack').onclick = function () { S.view = (S.view === 'shopnew' || (S.view === 'shopjob' && S.sj && !S.sj.again)) ? 'shoppick' : 'home'; render(); };
+  } else if (S.view === 'new') {
+    h.innerHTML = '<button type="button" class="iconbtn" id="hBack">‹</button><div class="sp"><div class="ttl">' + t('new_job') + '</div></div>' + q;
+    $('hBack').onclick = function () { S.view = 'home'; render(); };
+  } else {
+    var who = ME.staff ? (LANG === 'ja' ? (ME.staff.nameJp || ME.staff.nameEn) : (ME.staff.nameEn || ME.staff.nameJp)) : (TG_USER ? (TG_USER.first_name || '') : '');
+    h.innerHTML = '<img src="../logo.png" alt="" id="hLogo"><div class="sp"><div class="brand">SAMURAI MOTORS' + (TEST ? ' · 🧪 TEST' : '') + '</div><div class="ttl">' + (who ? '👤 ' + esc(who) : t('tab_today')) + '</div></div>' + q +
+      // 更新は右上（2026-11-05 Daisuke「更新ボタンとか普通は上だよね」）。作業タブだけ
+      // 営業（SCOUT）は右上の小さいボタン（2026-12-09 Daisuke「使う回数は他より少ないので、目立たせすぎない」）。出す条件は今までどおり
+      (scoutAvailable() ? '<button type="button" class="iconbtn hscout" id="hScout" aria-label="' + esc(t('tab_scout')) + '" title="' + esc(t('tab_scout')) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/></svg></button>' : '') +
+      (S.tab === 'today' ? '<button type="button" class="iconbtn' + (S.reloading ? ' spin' : '') + '" id="hReload" aria-label="' + esc(t('refresh')) + '" title="' + esc(t('refresh')) + '"><span>🔄</span></button>' : '') +
+      // 言語は2つ並び（2026-11-20: 1つのボタンだと、押すと読めない言語になり戻し方が分からない。おそうじアプリと同じ形）
+      '<div class="langseg" id="hLang"><button type="button" data-setlang="km" class="' + (LANG === 'km' ? 'on' : '') + '">ខ្មែរ</button><button type="button" class="latin ' + (LANG === 'ja' ? 'on' : '') + '" data-setlang="ja">日本語</button></div>';
+    var hr = $('hReload'); if (hr) hr.onclick = manualReload;
+    var hs = $('hScout'); if (hs) hs.onclick = function () { S.scout = true; render(); };
+    Array.prototype.forEach.call($('hLang').querySelectorAll('[data-setlang]'), function (b) {
+      b.onclick = function () { var l = b.getAttribute('data-setlang'); if (l === LANG) return; LANG = l; try { localStorage.setItem('sm_field_lang', LANG); } catch (e) {} document.body.setAttribute('data-lang', LANG); render(); };
+    });
+    // ロゴ長押し（約1秒）で診断表示（日本語のみ・管理者用）
+    var lp; $('hLogo').addEventListener('touchstart', function () { lp = setTimeout(function () { S.diag = !S.diag; render(); }, 900); });
+    $('hLogo').addEventListener('touchend', function () { clearTimeout(lp); });
+    $('hLogo').ondblclick = function () { S.diag = !S.diag; render(); };
+  }
+  var op = $('obPill'); if (op) op.onclick = function () { Outbox.retryAll(); toast(t('ob_sending')); };
+}
+
+function stripsHtml(hidePending) {
+  var h = TEST ? '<div class="strip test"><div class="grow">🧪 テストモード：何も送りません（お店・お客さん・売上・請求に出ません）</div></div>' : '';
+  if (S.waitingSW) h += '<div class="strip info" id="updStrip"><div class="grow">🔄 ' + t('update_ready') + '</div></div>';
+  if (S.ob.review) h += '<div class="strip err"><div class="grow">⚠ ' + t('ob_review') + '</div><button type="button" data-retry="1">' + t('ob_send_now') + '</button></div>';
+  else if (S.ob.pending && !hidePending) h += '<div class="strip warn"><div class="grow">📥 ' + t('ob_pending', { n: S.ob.pending }) + (S.ob.sending ? ' · ' + t('ob_sending') : '') + '</div><button type="button" data-retry="1">' + t('ob_send_now') + '</button></div>';
+  if (S.load === 'failed' || S.load === 'cached') h += '<div class="strip warn"><div class="grow">📵 ' + t('load_failed') + '</div><button type="button" id="reload">' + t('refresh') + '</button></div>';
+  if (S.cur && S.cur.startQueued && S.cur.step !== 'done' && S.view === 'home') h +='<div class="strip info" id="resume"><div class="grow">▶ ' + t('job_running') + '</div></div>';
+  return h;
+}
+// 右上の「🔄」・読み込めない時の帯から（回っている間は二度押ししない）
+function manualReload() {
+  if (S.reloading) return;
+  S.reloading = true; renderHead();
+  loadData(true).then(function () { S.reloading = false; renderHead(); }, function () { S.reloading = false; renderHead(); });
+}
+function bindStrips() {
+  var u = $('updStrip'); if (u) u.onclick = function () { if (S.waitingSW) S.waitingSW.postMessage('skipWaiting'); };
+  document.querySelectorAll('[data-retry]').forEach(function (b) { b.onclick = function () { Outbox.retryAll(); toast(t('ob_sending')); }; });
+  var r = $('reload'); if (r) r.onclick = manualReload;
+  var rs = $('resume'); if (rs) rs.onclick = function () { S.view = 'job'; render(); };
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  今日
+// ═══════════════════════════════════════════════════════════════
+// 予約を押すと、その行の下に中身を開く（時間・場所と地図・車・料金・部屋番号）。今日の予約はここから開始
+// 2026-10-29 Daisuke「予約押すと詳細みれると現場は嬉しい。どこにいけばいいかわかりやすい」。文言はアプリの確定語だけ
+function bkDetailHtml(i, canStart) {
+  var rows = '<div>🕒 <b class="num">' + esc(i.time || '--:--') + (i.end ? ' – ' + esc(i.end) : '') + '</b></div>' +
+    '<div>' + (/^https?:\/\//.test(i.place || '') ? '' : '📍 ') + '<b>' + esc(placeText(i.place)) + '</b></div>' +   // 地図リンクは placeText が 📍 を付ける
+    (i.address && i.address !== i.place ? '<div>🏠 <b>' + esc(i.address) + '</b></div>' : '') +
+    (i.placeNote ? '<div>📝 <b>' + esc(i.placeNote) + '</b></div>' : '') +
+    '<div>🚗 <b>' + esc(i.car || '—') + '</b> <span class="num">' + esc(i.plate || '') + '</span> · ' + (i.size === 'SUV' ? t('size_suv') : t('size_sedan')) + '</div>' +
+    (i.src ? '<div>🏢 <b>' + esc(i.src) + (i.room ? ' #' + esc(i.room) : '') + '</b></div>' : '') +
+    (i.amount > 0 ? '<div>💰 ' + t('amount') + ' <b class="num">' + esc(String(i.amount)) + '$</b></div>' : '');
+  var acts = (i.place ? '<button type="button" class="act go" data-map="' + esc(i.place) + '"><span class="ic">🗺</span>' + t('btn_map') + '</button>' : '') +
+    (canStart ? '<button type="button" class="act" data-open="' + esc(i.id) + '"><span class="ic">▶</span>' + t('btn_start') + '</button>' : '');
+  return '<div class="bkd">' + rows + (acts ? '<div class="acts">' + acts + '</div>' : '') + '</div>';
+}
+function bkRowHtml(i, cls, canStart) {
+  var open = S.bkOpen === i.id;
+  return '<div class="tl-item ' + cls + '" data-bk="' + esc(i.id) + '" role="button" tabindex="0" aria-expanded="' + open + '"><span class="t num">' + esc(i.time || '--:--') + '</span><span class="ln"><i></i></span><span class="c"><span class="n">' + esc(i.name || t('no_name')) + '</span><span class="s chips">' + itemChips(i) + '</span>' + (open ? bkDetailHtml(i, canStart) : '') + '</span></div>';
+}
+// 一覧の行を時刻順に（時刻なし＝終日は先頭。同じ時刻は予約が先）
+function byTime(rows) {
+  return rows.map(function (r, idx) { return { m: r.k ? toMin(r.k) : -1, idx: idx, h: r.h }; })
+    .sort(function (a, b) { return a.m - b.m || a.idx - b.idx; }).map(function (r) { return r.h; }).join('');
+}
+// カレンダーに手で入れた予定の行（見るだけ・押しても開かない。2026-10-31 Daisuke）
+function calRowHtml(n) {
+  var when = n.allDay ? t('all_day') : (n.startTime || '--:--');
+  return '<div class="tl-item cal"><span class="t num">' + esc(when) + '</span><span class="ln"><i></i></span><span class="c"><span class="n">' + esc(n.title || '—') + '</span>' +
+    '<span class="s chips"><span class="chip warn">📅 ' + t('cal_chip') + '</span>' + (n.endTime ? ' <span class="chip num">– ' + esc(n.endTime) + '</span>' : '') + '</span>' +
+    (n.location ? '<span class="s">' + (/^https?:\/\//.test(n.location) ? '' : '📍 ') + esc(placeText(n.location)) + '</span>' : '') + '</span></div>';   // 地図リンクは「📍 Google Maps」
+}
+function itemChips(i) {
+  var chips = i.menu.map(function (c) { return '<span class="chip menu">' + menuLabelH(c) + '</span>'; }).join('');
+  return chips + ' <span class="chip">' + (i.mode === 'shop' ? '🏪 ' + esc(i.place || '') : (i.store ? '🏪 ' + t('place_store') : '🛵 ' + t('place_delivery'))) + '</span>' +
+    (i.src ? ' <span class="chip menu">🏢 ' + esc(i.src) + (i.room ? ' #' + esc(i.room) : '') + '</span>' : '') +
+    (i.test ? ' <span class="chip warn">🧪 TEST</span>' : '');
+}
+function nextItem(list) {
+  var now = toMin(hhmm(ppNow()));
+  // お店の仕事（その場で始めた作業）は予約ではないので「次の予定」に出さない（2026-11-05 Daisuke。予約に見えて紛らわしい）。今日の一覧には残す
+  var pend = list.filter(function (i) { return !isDone(i) && i.mode !== 'shop'; });
+  var up = pend.filter(function (i) { return toMin(i.time) + 90 >= now; });
+  return up[0] || pend[0] || null;
+}
+function punchHtml() {
+  if (!canPunch()) {
+    var msg = ME.state === 'need_link' ? 'need_link' : ME.state === 'link_bad' ? 'link_bad' : 'not_staff';
+    if (ME.state === 'unknown' && ME.chatId) return '';
+    return '<div class="strip err"><div class="grow">🔒 ' + t(msg) + '</div></div>';
+  }
+  var a = S.att, st, btn;
+  if (!a.clockIn) { st = '<span class="st"><i></i>' + t('st_not_yet') + '</span>'; btn = '<button type="button" class="in" id="punch">' + t('punch_in') + '</button>'; }
+  else if (!a.clockOut) { st = '<span class="st work"><i></i>' + t('st_working') + ' · <span class="num">' + esc(a.clockIn) + '</span></span>'; btn = '<button type="button" class="out" id="punch">' + t('punch_out') + '</button>'; }
+  else { st = '<span class="st"><i></i>' + t('st_off') + ' · <span class="num">' + esc(a.clockIn) + '–' + esc(a.clockOut) + '</span></span>'; btn = '<button type="button" id="punch" disabled>✓</button>'; }
+  var gpsNote = S.gps === 'ok' ? '<div class="note">📡 ' + t('gps_ok') + '</div>' : (S.gps === 'ng' ? '<div class="note">📡 ' + t('gps_ng') + '</div>' : '');
+  return '<div class="card"><div class="punch"><div><div class="clock num" id="clock">' + hhmm(ppNow()) + '</div>' + st + gpsNote + '</div>' + btn + '</div></div>';
+}
+function bindHomeExtras() {
+  var pb = $('punch'); if (pb && !pb.disabled) pb.onclick = function () { doPunch(S.att.clockIn ? 'out' : 'in'); };
+  bindAdmin();
+}
+
+function renderHome() {
+  var list = allToday(), html = stripsHtml();
+  if (!canPunch()) html += punchHtml() || '';   // 専用リンクなし・鍵ちがい・未登録（2026-11-20: 出退勤タブにしか出ていなかった）
+  if (S.load === 'loading' && !list.length) html += '<div class="card"><div class="body note">⏳ ' + t('loading') + '</div></div>';
+  html += sjHomeHtml();   // お店の仕事（2026-10-27）
+
+  var nx = nextItem(list);
+  if (nx) {
+    var mins = toMin(nx.time) - toMin(hhmm(ppNow()));
+    var inTxt = mins > 0 ? '<span class="num">' + (mins >= 60 ? Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm' : mins + 'm') + '</span>' : '';
+    html += '<div class="card next"><div class="band">⏭ ' + t('next_title') + '</div>' +
+      '<div class="body"><div class="when"><span class="t num">' + esc(nx.time || '--:--') + '</span><span class="in">' + inTxt + '</span></div>' +
+      '<div class="name">' + esc(nx.name || t('no_name')) + '</div><div class="chips">' + itemChips(nx) + '</div>' +
+      '<div class="meta"><div>' + (/^https?:\/\//.test(nx.place || '') ? '' : '📍 ') + '<b>' + esc(placeText(nx.place)) + '</b></div>' + (nx.address && nx.address !== nx.place ? '<div>🏠 <b>' + esc(nx.address) + '</b></div>' : '') + (nx.placeNote ? '<div>📝 <b>' + esc(nx.placeNote) + '</b></div>' : '') + '<div>🚗 <b>' + esc(nx.car || '—') + '</b> <span class="num">' + esc(nx.plate) + '</span> · ' + (nx.size === 'SUV' ? t('size_suv') : t('size_sedan')) + '</div></div>' +
+      '<div class="acts"><button type="button" class="act go" data-map="' + esc(nx.place) + '"><span class="ic">🗺</span>' + t('btn_map') + '</button>' +
+      '<button type="button" class="act" data-open="' + esc(nx.id) + '"><span class="ic">🔍</span>' + t('job_precheck') + '</button></div>' +
+      '<button type="button" class="btn green" data-open="' + esc(nx.id) + '">▶ ' + t('btn_start') + '</button></div></div>';
+  } else if (S.load === 'ok' && !S.calToday.length) {   // 読めた時だけ「なし」と言う（2026-11-20）
+    html += '<div class="note">' + t('sj_bk_none') + '</div>';   // 予約がない日は1行だけ（2026-10-27）。カレンダーの予定がある日は下の一覧で見せる
+  }
+
+  // 今日・明日の一覧。予約とカレンダーに手で入れた予定（見るだけ）を時刻順に混ぜる（2026-10-31）。件数の n/m は予約だけ
+  if (list.length || S.calToday.length) {
+    var done = list.filter(isDone).length;
+    var todayRows = list.map(function (i) {
+      var cls = isDone(i) ? 'done' : (S.cur && S.cur.job.id === i.id && S.cur.startQueued ? 'working' : (nx && nx.id === i.id ? 'now' : ''));
+      return { k: i.time, h: bkRowHtml(i, cls, !isDone(i)) };
+    }).concat(S.calToday.map(function (n) { return { k: n.startTime, h: calRowHtml(n) }; }));
+    html += '<div class="card"><div class="band">📋 ' + t('tab_today') + '<span class="r num">' + (list.length ? done + '/' + list.length : '') + '</span></div><div class="body" style="padding:6px 14px 4px"><div class="tl">' +
+      byTime(todayRows) + '</div></div></div>';
+  }
+  if (S.tomorrow.length || S.calTom.length) {
+    var tomRows = S.tomorrow.map(function (i) { return { k: i.time, h: bkRowHtml(i, '', false) }; })
+      .concat(S.calTom.map(function (n) { return { k: n.startTime, h: calRowHtml(n) }; }));
+    html += '<div class="card"><div class="band">📅 ' + t('tomorrow') + '<span class="r num">' + tomRows.length + '</span></div><div class="body" style="padding:6px 14px 4px"><div class="tl">' +
+      byTime(tomRows) + '</div></div></div>';
+  }
+  // 車屋以外のお客さん（予約なし）は小さく下に（2026-10-29 Daisuke。お店の仕事は上の大きいボタン。2026-10-31 個人・レジデンス等もここから）
+  html += '<button type="button" class="btn mini ghost" id="newJob">＋ ' + t('new_job') + '<small>' + t('new_job_s') + '</small></button>';
+  // 「旧アプリを開く」は TOP から外した（2026-10-31 Daisuke「もういらないんじゃないかな」。旧アプリ job-manager.html 自体は残る）
+  // 「🔄 更新」はヘッダー右上へ移した（2026-11-05 Daisuke）
+  if (SURFACE === 'web' && !STANDALONE) {
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    html += '<div class="card"><div class="band">📲 ' + t('install_title') + '</div><div class="body note">' + (ios ? t('install_ios') : t('install_android')) + '</div></div>';
+  }
+  html += adminCardHtml();
+  if (S.diag) html += diagHtml();
+  html += '<div class="note" style="text-align:center;font-size:11px;opacity:.6">' + esc(APP_VERSION) + '</div>';   // 今の版（現場で古い版か確かめる用・2026-11-01）
+  $('main').innerHTML = html;
+  setTimeout(maybeAutoUpdate, 800);   // 作業を終えて TOP に戻った時、新しい版が届いていれば切り替える（2026-11-01）
+  bindStrips();
+  bindHomeExtras();
+  document.querySelectorAll('[data-open]').forEach(function (b) { b.onclick = function () { openItem(b.getAttribute('data-open')); }; });
+  document.querySelectorAll('[data-map]').forEach(function (b) { b.onclick = function () { openUrl(mapUrl(b.getAttribute('data-map'))); }; });
+  document.querySelectorAll('[data-bk]').forEach(function (r) {
+    var toggle = function (e) {
+      if (e && e.target && e.target.closest && e.target.closest('button')) return;   // 中の「地図」「開始」は各ボタンの動き
+      var id = r.getAttribute('data-bk');
+      if (S.cur && S.cur.job.id === id && S.cur.startQueued) { openItem(id); return; }   // 作業中の予約はそのまま続きへ
+      S.bkOpen = S.bkOpen === id ? null : id; renderHome();
+    };
+    r.onclick = toggle;
+    r.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(e); } };
+  });
+  $('newJob').onclick = function () { S.view = 'new'; S.nj = { name: '', car: '', plate: '', size: 'SEDAN', store: false, menu: ['WASH'], res: '', who: '', room: '', price: 0, custRef: '', custKey: '', custName: '', custNo: '' }; render(); };
+  bindSjHome();
+}
+
+// 出退勤タブ（2026-10-27 作業タブから分けた）
+function renderAtt() {
+  // 朝の順番（2026-12-09）: 当番の掃除 → 着替える → 9:00 までに出勤
+  var html = stripsHtml() + (canPunch() ? '<div class="flowline">' + esc(t('att_flow')) + '</div>' : '') + punchHtml();
+  if (canPunch()) html += '<div class="note">' + t('sj_gps') + '</div>' + osjCardHtml();
+  $('main').innerHTML = html;
+  bindStrips();
+  var pb = $('punch'); if (pb && !pb.disabled) pb.onclick = function () { doPunch(S.att.clockIn ? 'out' : 'in'); };
+  document.querySelectorAll('[data-osj]').forEach(function (b) { b.onclick = function () { S.osjGo = b.getAttribute('data-osj') || ''; S.osj = true; render(); }; });
+}
+
+function diagHtml() {
+  var sw = 'serviceWorker' in navigator ? (navigator.serviceWorker.controller ? 'active' : 'supported') : 'none';
+  return '<div class="diag" id="diag">version: ' + APP_VERSION + '\nsurface: ' + SURFACE + (STANDALONE ? ' (standalone)' : '') +
+    '\nplatform: ' + (TG ? (TG.platform + ' / SDK ' + TG.version) : '-') + '\nservice worker: ' + sw +
+    '\nindexedDB: ' + ('indexedDB' in window ? 'yes' : 'no') + '\noutbox: pending ' + S.ob.pending + ' / review ' + S.ob.review +
+    '\nonline: ' + navigator.onLine + '\nload: ' + S.load + '\nua: ' + navigator.userAgent + '</div>';
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  予約なしの作業（最小入力）
+// ═══════════════════════════════════════════════════════════════
+var EXCL = [['GLASS_3', 'GLASS_ALL'], ['HEADLIGHT', 'HEADLIGHT_MAGIC']];
+function renderNew() {
+  var n = S.nj, html = '';
+  // どこのお客さん？ 個人 か レジデンス等（Picasso など）。レジデンスを選ぶと Before/After がその提携先グループへ届く（金額は届かない・2026-10-31）
+  if (S.residences.length) {
+    html += '<div class="card"><div class="band">🏢 ' + t('res_title') + '</div><div class="body"><div class="row2">' +
+      [{ id: '', name: t('res_none'), ic: '👤' }].concat(S.residences.map(function (r) { return { id: r.id, name: r.name, ic: '🏢' }; })).map(function (r) {
+        return '<button type="button" class="opt center ' + (n.res === r.id ? 'on' : '') + '" data-res="' + esc(r.id) + '"><span class="ic">' + r.ic + '</span>' + esc(r.name) + '</button>';
+      }).join('') + '</div>' +
+      // 住人かスタッフか（2026-10-31 Daisuke）。部屋番号は住人の時だけ
+      (n.res ? '<div class="row2" style="margin-top:10px">' + [['resident', '🏠', 'res_resident'], ['staff', '👔', 'res_staff']].map(function (w) {
+          return '<button type="button" class="opt center ' + (n.who === w[0] ? 'on' : '') + '" data-who="' + w[0] + '"><span class="ic">' + w[1] + '</span>' + t(w[2]) + '</button>';
+        }).join('') + '</div>' +
+        (n.who === 'resident' ? '<div class="fld"><label>' + t('room_opt') + '</label><input id="njRoom" value="' + esc(n.room) + '" autocomplete="off"></div>' : '') +
+        '<div class="note">📷 ' + t('res_note') + '</div>' : '') +
+      '</div></div>';
+  }
+  html += '<div class="card"><div class="body">' +
+    // ナンバーを先に（2026-12-02）: 前に来たお客さんの車なら、打つと候補が出る → 押すと車種・名前が入り、写真がそのお客さんの Telegram に届く
+    '<div class="fld"><label>' + t('plate') + '</label><input id="njPlate" value="' + esc(n.plate) + '" autocomplete="off" autocapitalize="characters"></div>' +
+    '<div class="sugbox" id="njSug">' + njSugHtml() + '</div>' +
+    '<div class="fld"><label>' + t('car') + '</label><input id="njCar" value="' + esc(n.car) + '" autocomplete="off"></div>' +
+    '<div class="fld"><label>' + t('cust_name') + '</label><input id="njName" value="' + esc(n.name) + '" autocomplete="off"></div>' +
+    '<div class="row2"><button type="button" class="opt center ' + (n.size === 'SEDAN' ? 'on' : '') + '" data-size="SEDAN"><span class="ic">🚗</span>' + t('size_sedan') + '</button>' +
+    '<button type="button" class="opt center ' + (n.size === 'SUV' ? 'on' : '') + '" data-size="SUV"><span class="ic">🚙</span>' + t('size_suv') + '</button></div>' +
+    '<div class="row2"><button type="button" class="opt center ' + (n.store ? 'on' : '') + '" data-store="1"><span class="ic">🏪</span>' + t('place_store') + '</button>' +
+    '<button type="button" class="opt center ' + (!n.store ? 'on' : '') + '" data-store="0"><span class="ic">🛵</span>' + t('place_delivery') + '</button></div>' +
+    '</div></div>';
+  html += '<div class="card"><div class="band">🧽 ' + t('pick_menu') + '</div><div class="body"><div class="svc">' +
+    Object.keys(MENU).map(function (k) {
+      var on = n.menu.indexOf(k) >= 0, m = MENU[k], pr = m[n.size === 'SUV' ? 'suv' : 'sedan'];
+      return '<button type="button" class="s ' + (on ? 'now' : '') + '" data-pick="' + k + '"><span class="n"><span class="latin">' + menuLabelH(k) + '</span><small>' + t(menuTk(k)) + '</small></span><span class="t num">' + (on ? '✓ ' : '') + (pr != null ? pr + '$' : '') + '</span></button>';
+    }).join('') + '</div></div></div>';
+  // 値段（決まっていれば先に入れる・任意）。最後の支払い画面に自動で入り、そこでも直せる（2026-10-31 Daisuke「値段いれるところ最初の方に」）
+  var listSum = priceOf({ size: n.size, menu: n.menu }), guide = resPrice(listSum, n.res), resPct = resPctOf(n.res);
+  html += '<div class="card"><div class="band">💲 ' + t('amount') + ' (' + t('lbl_optional') + ')</div><div class="body">' +
+    '<div class="big-amt"><input type="number" inputmode="decimal" id="njPrice" value="' + (n.price > 0 ? esc(String(n.price)) : '') + '"' + (guide > 0 ? ' placeholder="' + guide + '"' : '') + '><span>$</span></div>' +
+    (resPct ? '<div class="note num">🏢 −' + resPct + '%' + (listSum > 0 ? ': ' + listSum + '$ → ' + guide + '$' : '') + '</div>' : '') +
+    '<div class="note">' + t('sj_later_ok') + '</div></div></div>';
+  $('main').innerHTML = html;
+  var np = $('njPrice'); if (np) np.oninput = function () { var v = parseFloat(np.value); n.price = (v > 0 && v <= 2000) ? v : 0; };
+  ['Car', 'Plate', 'Name'].forEach(function (f) { var el = $('nj' + f); el.oninput = function () { n[f.toLowerCase()] = el.value; if (f === 'Plate') njPlateTyped(); }; });
+  bindNjSug();
+  var rm = $('njRoom'); if (rm) rm.oninput = function () { n.room = rm.value; };
+  document.querySelectorAll('[data-res]').forEach(function (b) { b.onclick = function () { n.res = b.getAttribute('data-res'); if (!n.res) { n.room = ''; n.who = ''; } else njUnpick(false); renderNew(); renderBar(); }; });
+  document.querySelectorAll('[data-who]').forEach(function (b) { b.onclick = function () { n.who = b.getAttribute('data-who'); if (n.who !== 'resident') n.room = ''; renderNew(); renderBar(); }; });
+  document.querySelectorAll('[data-size]').forEach(function (b) { b.onclick = function () { n.size = b.getAttribute('data-size'); renderNew(); renderBar(); }; });
+  document.querySelectorAll('[data-store]').forEach(function (b) { b.onclick = function () { n.store = b.getAttribute('data-store') === '1'; renderNew(); renderBar(); }; });
+  document.querySelectorAll('[data-pick]').forEach(function (b) { b.onclick = function () {
+    var k = b.getAttribute('data-pick'), i = n.menu.indexOf(k);
+    if (i >= 0) n.menu.splice(i, 1);
+    else {
+      EXCL.forEach(function (g) { if (g.indexOf(k) >= 0) n.menu = n.menu.filter(function (x) { return g.indexOf(x) < 0; }); });
+      n.menu.push(k);
+    }
+    renderNew(); renderBar();
+  }; });
+  renderBar();
+}
+// ── ナンバーとお客さん（2026-12-02・サーバー v7/PlateCustomer.gs）──
+//   初回は作業の画面の QR を読んでもらう → サーバーがナンバーとお客さんを覚える → 次からはナンバーを打つと候補に出る。
+//   アプリが持つのは ナンバー・車種・名前・前回の日付・顧客ID だけ（チャットIDや電話番号は持たない）
+function plateNormC(s) { return String(s == null ? '' : s).toUpperCase().replace(/[^0-9A-Z\u1780-\u17FF]/g, ''); }   // サーバーの plateNorm_ と同じ形
+function plateOn() { return !!(S.caps && S.caps.plate_book); }
+function plateSuggest(q) {
+  var list = S.plates || [], k = plateNormC(q), low = String(q || '').trim().toLowerCase();
+  if (!k && !low) return list.slice(0, 4);   // まだ打っていない時は、最近来たお客さん
+  return list.filter(function (p) {
+    return (k && String(p.k).indexOf(k) >= 0) || (low.length >= 2 && (String(p.car || '') + ' ' + String(p.name || '')).toLowerCase().indexOf(low) >= 0);
+  }).sort(function (a, b) { return (String(b.k).indexOf(k) === 0) - (String(a.k).indexOf(k) === 0); }).slice(0, 6);
+}
+function njSugHtml() {
+  var n = S.nj;
+  if (!n || n.res || !plateOn()) return '';
+  if (n.custRef) return '<div class="regon"><span>✅</span><span class="grow">' + esc(t(n.custName ? 'reg_on' : 'reg_on_noname', { name: n.custName })) + '</span><button type="button" class="x" id="njUnpick">✕ ' + t('reg_clear') + '</button></div>';
+  var list = plateSuggest(n.plate);
+  if (!list.length) return '';
+  return '<div class="note">👇 ' + t(plateNormC(n.plate) ? 'reg_hit' : 'reg_title') + '</div>' + list.map(function (p) {
+    var sub = [p.car, p.name, p.last ? t('reg_last', { d: String(p.last).slice(5).replace('-', '/') }) : ''].filter(Boolean).join(' · ');
+    return '<button type="button" class="opt" data-plt="' + esc(p.k) + '"><span class="ic">🚗</span><span><b class="num">' + esc(p.plate) + '</b><small>' + esc(sub) + '</small></span></button>';
+  }).join('');
+}
+function njRefreshSug() { var el = $('njSug'); if (el) { el.innerHTML = njSugHtml(); bindNjSug(); } }
+function bindNjSug() {
+  document.querySelectorAll('[data-plt]').forEach(function (b) { b.onclick = function () {
+    var k = b.getAttribute('data-plt'), p = (S.plates || []).filter(function (x) { return x.k === k; })[0];
+    if (p) njPick(p, true);
+  }; });
+  var u = $('njUnpick'); if (u) u.onclick = function () { njUnpick(true); njRefreshSug(); };
+}
+/** 候補のお客さんにする。byTap = 押して選んだ（ナンバーの表記も候補のものに直す） */
+function njPick(p, byTap) {
+  var n = S.nj;
+  n.custRef = p.ref; n.custKey = p.k; n.custName = p.name || ''; n.custNo = '';
+  if (byTap) { n.plate = p.plate; var pe = $('njPlate'); if (pe) pe.value = n.plate; }
+  // 押して選んだ時は候補の車種・名前にする。自動（ナンバーが全部同じ）の時は、手で打ってある欄は変えない
+  n.custFill = {};
+  if (p.car && (byTap || !String(n.car).trim())) { n.custFill.car = p.car; n.car = p.car; var ce = $('njCar'); if (ce) ce.value = n.car; }
+  if (p.name && (byTap || !String(n.name).trim())) { n.custFill.name = p.name; n.name = p.name; var ne = $('njName'); if (ne) ne.value = n.name; }
+  njRefreshSug();
+}
+/** 候補のお客さんをやめる。declined = スタッフが「違う人」を押した（同じナンバーでは自動で選び直さない） */
+function njUnpick(declined) {
+  var n = S.nj;
+  if (declined && n.custKey) n.custNo = n.custKey;
+  // 候補から入れた車種・名前は消す（そのあと手で直してあれば残す）
+  var f = n.custFill || {};
+  if (f.car && n.car === f.car) { n.car = ''; var ce = $('njCar'); if (ce) ce.value = ''; }
+  if (f.name && n.name === f.name) { n.name = ''; var ne = $('njName'); if (ne) ne.value = ''; }
+  n.custFill = null;
+  n.custRef = ''; n.custKey = ''; n.custName = '';
+}
+function njPlateTyped() {
+  var n = S.nj, k = plateNormC(n.plate);
+  if (n.custRef && k !== n.custKey) njUnpick(false);   // ナンバーを打ち直したら外す
+  if (!n.custRef && k && k !== n.custNo && !n.res && plateOn()) {
+    var hit = (S.plates || []).filter(function (x) { return x.k === k; })[0];   // 全部同じナンバーなら自動で選ぶ（名前が出るので、違えば ✕ で外せる）
+    if (hit) { njPick(hit, false); return; }
+  }
+  njRefreshSug();
+}
+/** QR・ナンバーでお客さんと結び付ける作業か（個人のお客さんの予約なしの作業だけ。お店の仕事・レジデンス等・予約は対象外） */
+function custLinkJob(c) { var j = c && c.job; return !!(j && j.linkToken && !j.bookingId && !j.resId && c.mode !== 'shop'); }
+var BOT_USERNAME = 'SAMURAI_MOTORS_BOOKING_BOT';
+// お客さんに見せる文（アプリの言語に関係なく、いつもクメール語＋英語）
+var QR_CUST_KM = 'សូមស្កេន QR ដើម្បីទទួលរូបថតមុនលាង / ក្រោយលាង នៃរថយន្តរបស់អ្នក តាម Telegram', QR_CUST_EN = 'Scan to get your car\'s Before / After photos on Telegram';
+function custLinkHtml(c, big) {
+  if (!custLinkJob(c) || c.test || !plateOn()) return '';
+  var j = c.job;
+  if (j.custRef) return '<div class="card"><div class="body"><div class="regon"><span>✅</span><span class="grow">' + esc(t(j.custName ? 'reg_on' : 'reg_on_noname', { name: j.custName })) + '</span></div></div></div>';
+  return '<div class="card"><div class="band">📲 ' + t('qr_card') + '</div><div class="body">' +
+    '<button type="button" class="btn ' + (big && !c.qrShown ? 'gold' : 'sm ghost') + '" id="qrOpen">' + (c.qrShown ? '✓ ' + t('qr_again') : '📲 ' + t('qr_btn')) + '<small>' + t('qr_btn_s') + '</small></button>' +
+    '<div class="note">' + t('qr_staff') + '</div></div></div>';
+}
+function openQr(c) {
+  var ov = $('qrOv'), j = c.job, link = 'https://t.me/' + BOT_USERNAME + '?start=link_' + j.linkToken;
+  ov.innerHTML = '<div class="in">' + (QR_CUST_KM ? '<div class="h">' + esc(QR_CUST_KM) + '</div>' : '') + '<div class="' + (QR_CUST_KM ? 'e' : 'h') + ' latin">' + esc(QR_CUST_EN) + '</div>' +
+    '<div class="qrbox"><img id="qrImg" alt="QR" src="https://api.qrserver.com/v1/create-qr-code/?size=480x480&margin=2&data=' + encodeURIComponent(link) + '"><div class="note" id="qrErr" hidden>📡 ' + t('qr_offline') + '</div></div>' +
+    '<div class="carline">🚗 ' + esc([j.car, j.plate].filter(Boolean).join(' / ')) + '</div>' +
+    '<div class="note">' + t('qr_staff') + '</div>' +
+    '<button type="button" class="btn ghost" id="qrClose">✕ ' + t('qr_close') + '</button></div>';
+  ov.hidden = false;
+  $('qrImg').onerror = function () { this.hidden = true; $('qrErr').hidden = false; };
+  $('qrClose').onclick = function () {
+    ov.hidden = true; ov.innerHTML = '';
+    if (S.cur === c) { c.qrShown = true; saveDraft(); if (S.view === 'job') renderJob(); }
+  };
+}
+
+function startNewJob() {
+  var n = S.nj;
+  var item = { id: 'L-' + Outbox.uuid().slice(0, 8), bookingId: '', date: ppDate(0), time: hhmm(ppNow()), name: n.name.trim(),
+               place: n.store ? 'Samurai Motors' : '', store: n.store, car: n.car.trim(), plate: n.plate.trim(), size: n.size,
+               menu: n.menu.slice(), chatId: '', amount: 0, status: 'wait', test: TEST };
+  var res = n.res ? S.residences.filter(function (r) { return r.id === n.res; })[0] : null;
+  if (res) {   // 🏢 Picasso #部屋 ／ 🏢 Picasso（スタッフ）（2026-10-31）
+    item.resId = res.id; item.resWho = n.who || '';
+    item.src = res.name;   // 管理通知の「建物」にも使うので画面の言語の文字は混ぜない（住人／スタッフは residence_who で送る）
+    item.room = n.who === 'resident' ? String(n.room || '').trim() : '';
+  }
+  else if (plateOn()) {   // 個人のお客さん: QR 用の合言葉を作業ごとに作る。候補から選んでいればそのお客さん（2026-12-02）
+    item.linkToken = 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    if (n.custRef && plateNormC(item.plate) === n.custKey) { item.custRef = n.custRef; item.custName = n.custName || ''; }
+  }
+  item.amount = n.price > 0 ? n.price : resPrice(priceOf(item), item.resId);   // 先に入れた値段があればそれ。無ければ定価（レジデンス等は割引後）。支払い画面の初期値になる
+  if (!(n.price > 0) && resPctOf(item.resId) && priceOf(item) > 0) item.listAmount = priceOf(item);
+  S.local.push(item); Outbox.kvSet('local', S.local);
+  openItem(item.id);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  作業フロー: check → before → work → after → close → done
+// ═══════════════════════════════════════════════════════════════
+var timerId = null;
+function jobHead() {
+  var j = S.cur.job;
+  return '<div class="card"><div class="jobhead"><div class="chips">' + itemChips(j) + '</div><div class="g">' +
+    '<div><small>🕐</small><b class="num">' + esc(j.time || '--:--') + '</b></div><div><small>💰</small><b class="num">' + (S.cur.pay === 'free' ? '0$' : (S.cur.amount || 0) + '$') + '</b></div>' +
+    '<div style="grid-column:1/-1"><small>📍</small><b>' + esc(placeText(j.place)) + '</b></div></div></div></div>';
+}
+
+function renderJob() {
+  var c = S.cur, j = c.job, html = '';
+  if (timerId) { clearInterval(timerId); timerId = null; }
+  html += stripsHtml(sendBnOn(c));
+  if (sendBnOn(c)) html += '<div id="sendBn">' + sendBnHtml(c) + '</div>';   // 送信の帯（2026-11-13）
+
+  if (c.step === 'check' && c.mode === 'shop') {
+    html += sjDamageHtml(c);
+  }
+
+  else if (c.step === 'check') {
+    html += jobHead();
+    // 電装5点（エンジン・ライト・窓・ワイパー・エアコン）は 2026-10-29 Daisuke「項目いらない」で外した。傷・へこみは残す
+    html += '<div class="card"><div class="band">🩹 ' + t('damage_title') + '<span class="r num">' + c.dmg.length + '</span></div><div class="body">' +
+      '<div class="note">👆 ' + t('damage_tap') + '</div><div class="dmap" id="dmap">' + CAR_TOP +
+      c.dmg.map(function (d, i) { return '<span class="mk" style="left:' + d.x + '%;top:' + d.y + '%">' + (i + 1) + '</span>'; }).join('') + '</div>' +
+      (c.dmg.length ? '<div class="dmg-list">' + c.dmg.map(function (d, i) {
+        return '<div class="dmg"><span class="no">' + (i + 1) + '</span><span class="ph">' + (d.img ? '<img src="' + d.img + '" alt="">' : '📷') + '<input type="file" accept="image/*" capture="environment" data-dmgph="' + i + '"></span><input class="memo" data-dmgmemo="' + i + '" value="' + esc(d.memo) + '" placeholder="' + esc(t('note')) + '"><button type="button" class="x" data-dmgdel="' + i + '">✕</button></div>';
+      }).join('') + '</div>' : '') +
+      (c.dmg.length ? '' : '<button type="button" class="btn sm ' + (c.noDamage ? 'green' : 'ghost') + '" id="dmgNone">✓ ' + t('damage_none') + '</button>') +
+      (c.dmg.length || c.noDamage ? '' : '<div class="note">' + t('sj_dmg_note') + '</div>') + '</div></div>';
+    // 始める前に店を選ぶカード（2026-10-25）は外した: お店の車・紹介は「お店の仕事」から（2026-10-29 Daisuke）
+  }
+
+  else if (c.step === 'before' || c.step === 'after') {
+    var shots = shotsFor(j, c.step), idx = Math.min(c.shotIdx, shots.length - 1), sh = shots[idx], img = c.photos[sh.id];
+    var pg = shotProg(shots, c.photos);
+    if (c.step === 'after') html += '<div class="card"><div class="timer"><div class="l">⏱ ' + t('work_time') + '</div><div class="v num" style="color:var(--text)">' + hms(workSec(c)) + '</div></div></div>';
+    html += '<div class="card"><div class="band">📷 ' + t(c.step === 'before' ? 'photo_before' : 'photo_after') + '<span class="r num">' + pg.got + '/' + pg.n + '</span></div><div class="body cam">' +
+      '<div class="frame">' + (img ? '<img src="' + img + '" alt="">' : G[sh.g]) + '<span class="req ' + (sh.req ? '' : 'opt') + '">' + t(sh.req ? 'lbl_required' : 'lbl_optional') + '</span><span class="cnt">' + (idx + 1) + '/' + shots.length + '</span><span class="lbl">' + t(sh.tk) + '</span></div>' +
+      // 撮ったらそのまま次の枠へ（OK の確認は 2026-10-28 Daisuke「タップが増えるだけ」で廃止）。撮り直しはサムネから選んでここを押すとすぐカメラ
+      (img ? '<div class="btn sm ghost retake">↺ ' + t('btn_retake') + '<input type="file" accept="image/*" capture="environment" id="shoot"></div>'
+           : '<div class="shoot">📷 ' + t(sh.tk) + '<input type="file" accept="image/*" capture="environment" id="shoot"></div>' + (sh.req ? '' : '<button type="button" class="btn sm ghost" id="skipShot">' + t('btn_next') + ' ›</button>')) +
+      '<div class="thumbs">' + shots.map(function (s, i) { var p = c.photos[s.id]; return '<button type="button" data-shot="' + i + '" class="' + (i === idx ? 'now' : '') + (p ? ' has' : '') + '">' + (p ? '<img src="' + p + '" alt="">' : t(s.tk)) + (p ? '<span class="k">✓</span>' : '') + '</button>'; }).join('') + '</div>' +
+      '</div></div>';
+  }
+
+  else if (c.step === 'confirm') {
+    html += sjConfirmHtml(c);
+  }
+
+  else if (c.step === 'work') {
+    if (c.mode === 'shop') html += sjWorkPriceHtml(c);
+    var pz = !!c.paused;
+    html += '<div class="card"><div class="timer"><div class="l">⏱ ' + t('work_time') + '</div><div class="v num" id="tv"' + (pz ? ' style="color:var(--amber)"' : '') + '>' + hms(totalSvcSec(c)) + '</div>' +
+      (pz ? '<div class="pz-now">⏸ ' + t('paused_now') + ' <b class="num" id="pzv">' + hms((Date.now() - Date.parse(c.paused.from)) / 1000) + '</b></div>' : '') + '</div>' +
+      '<div class="body" style="padding-top:0">' + (pz
+        ? '<button type="button" class="btn green" id="jobResume">▶ ' + t('resume_btn') + '</button>'
+        : '<button type="button" class="btn sm ghost" id="jobPause">⏸ ' + t('pause_btn') + '<small>' + t('pause_btn_s') + '</small></button>') + '</div></div>';
+    html += '<div class="card' + (pz ? ' pz-dim' : '') + '"><div class="band">👉 ' + t('now_doing') + '</div><div class="body"><div class="svc">' +
+      Object.keys(c.svc).map(function (k) {
+        var s = c.svc[k], cls = c.active === k ? 'now' : (s.done ? 'done' : (s.skip ? 'skip' : ''));
+        return '<button type="button" class="s ' + cls + '" data-svc="' + k + '"><span class="n"><span class="latin">' + menuLabelH(k) + '</span><small>' + t(menuTk(k)) + '</small></span><span class="t num" data-tv="' + k + '">' + (c.active === k ? (pz ? '⏸ ' : '▶ ') : (s.done ? '✓ ' : '')) + hms(svcSec(s)) + '</span></button>';
+      }).join('') + '</div></div></div>';
+  }
+
+  else if (c.step === 'close') {
+    html += custLinkHtml(c, true);   // お客さんがいる支払いの時に QR を出しやすく（2026-12-02）
+    var dur = workSec(c);
+    // 個人のお客さん（予約なし）: お店の車・お店の紹介は「お店の仕事」から、「あとで払う」も無し（2026-10-29 Daisuke）。予約のお客さんは今までどおり
+    var indiv = !j.bookingId && c.mode !== 'shop';
+    if (indiv) {
+      if (c.pay && c.pay !== 'aba' && c.pay !== 'free') c.pay = '';
+      if (c.src === 'shop') { c.src = ''; c.shop = ''; }
+    }
+    html += '<div class="card"><div class="band">✅ ' + t('svc_done_q') + '</div><div class="body"><div class="svc">' +
+      Object.keys(c.svc).map(function (k) { var s = c.svc[k]; return '<button type="button" class="s ' + (s.skip ? 'skip' : 'done') + '" data-tog="' + k + '"><span class="n"><span class="latin">' + menuLabelH(k) + '</span><small>' + t(menuTk(k)) + '</small></span><span class="t num">' + (s.skip ? '—' : '✓ ' + fmtDur(svcSec(s))) + '</span></button>'; }).join('') +
+      '</div><div class="note">⏱ ' + t('work_time') + ': <b class="num">' + fmtDur(dur) + '</b>' + (pauseSec(c) >= 60 ? ' · ⏸ ' + t('paused_total') + ': <b class="num">' + fmtDur(pauseSec(c)) + '</b>' : '') + ' · 📷 <b class="num">' + Object.keys(c.photos).length + '</b> · 🩹 <b class="num">' + c.dmg.length + '</b></div></div></div>';
+    html += '<div class="card"><div class="band">💰 ' + t('pay_title') + '</div><div class="body">' +
+      '<div class="big-amt"><input type="number" inputmode="decimal" id="amt" value="' + (c.pay === 'free' ? 0 : c.amount) + '"' + (c.pay === 'free' ? ' disabled' : '') + '><span>$</span></div>' +
+      (isShopPay(c.pay) && c.shop && c.list ? '<div class="note">' + esc(t('amt_split', { list: c.list, amt: c.amount, rate: c.rate })) + '</div>' : '') +
+      '<div class="note">💡 ' + t('pay_hint') + '</div>' +
+      '<div class="row1">' + [['aba', '📱', 'pay_qr', 'g'], ['shopref', '🤝', 'pay_shopref', 'gold'], ['shop', '🏪', 'pay_shop', 'gold'], ['free', '🎁', 'pay_free', 'gold'], ['later', '⏳', 'pay_later', 'r']]
+        .filter(function (p) { return !indiv || p[0] === 'aba' || p[0] === 'free'; }).map(function (p) {
+        return '<button type="button" class="opt ' + (c.pay === p[0] ? 'on ' + p[3] : '') + '" data-pay="' + p[0] + '"><span class="ic">' + p[1] + '</span><span>' + t(p[2]) + '</span>' + (c.pay === p[0] ? '<span class="tick">✓</span>' : '') + '</button>';
+      }).join('') + '</div></div></div>';
+    var srcHtml = '<div class="card"><div class="band">📣 ' + t('src_title') + '</div><div class="body"><div class="row2">' +
+      [['shop', '🏪', 'src_shop'], ['flyer', '📄', 'src_flyer'], ['facebook', '📘', 'src_facebook'], ['repeat', '🔁', 'src_repeat'], ['walkin', '🤝', 'src_walkin']]
+        .filter(function (p) { return !indiv || p[0] !== 'shop'; }).map(function (p) {
+        return '<button type="button" class="opt center ' + (c.src === p[0] ? 'on' : '') + '" data-src="' + p[0] + '"><span class="ic">' + p[1] + '</span>' + t(p[2]) + '</button>';
+      }).join('') + '</div></div></div>';
+    var shopHtml = '';
+    if (c.src === 'shop' || isShopPay(c.pay)) {
+      var shops = S.shops || [];
+      // 前に選んだ店が今の一覧に無い（下書きの復元・一覧の更新）時も、送る値が見えるように残す
+      var shopKnown = !c.shop || shops.some(function (sp) { return sp.id === c.shop; });
+      shopHtml = '<div class="card"><div class="band">🏪 ' + t('shop_pick') + '</div><div class="body">' +
+        '<select id="shopSel" style="width:100%;font-size:18px;padding:12px;border-radius:12px;border:2px solid #d0d5dd;background:#fff">' +
+        '<option value="">' + esc(t('shop_none')) + '</option>' +
+        (shopKnown ? '' : '<option value="' + esc(c.shop) + '" selected>' + esc(c.shop) + '</option>') +
+        shops.map(function (sp) { return '<option value="' + esc(sp.id) + '"' + (c.shop === sp.id ? ' selected' : '') + '>' + esc(sp.name) + '</option>'; }).join('') +
+        '</select>' + (c.shop ? '' : '<div class="note">' + t(isShopPay(c.pay) ? 'shop_need2' : 'shop_need') + '</div>') + '</div></div>';
+    }
+    html += isShopPay(c.pay) ? shopHtml + srcHtml : srcHtml + shopHtml;
+  }
+
+  else if (c.step === 'done') {
+    html += '<div class="card"><div class="done-screen"><div class="ic">✓</div><div class="h">' + t('btn_finish') + '</div>' +
+      '<div class="kv"><span>' + t('work_time') + '</span><b class="num">' + fmtDur(workSec(c)) + '</b>' +
+      Object.keys(c.svc).filter(function (k) { return !c.svc[k].skip; }).map(function (k) { return '<span class="latin">' + menuLabelH(k) + '</span><b class="num">' + fmtDur(svcSec(c.svc[k])) + '</b>'; }).join('') +
+      '<span>' + t('lbl_photos') + '</span><b class="num">' + Object.keys(c.photos).length + '</b><span>' + t('pay_title') + '</span><b class="num">' + (c.pay === 'free' ? '0$' : c.amount + '$') + ' · ' + t(c.pay === 'aba' ? 'pay_qr' : 'pay_' + (c.pay || 'later')) + '</b></div>' +
+      '<div class="chip ' + (S.ob.pending ? 'warn' : 'ok') + '">' + (S.ob.pending ? '📥 ' + t('offline_saved') : '✅ ' + t('sent')) + '</div></div></div>';
+    if (c.mode === 'shop') html += sjDoneHtml(c);
+    html += custLinkHtml(c, true);
+  }
+  if (c.step === 'check' || c.step === 'work') html += custLinkHtml(c, false);
+
+  // 2026-11-05: 作業の取り消し（cancelCurJob・canCancelJob）。全スタッフ・予約のない作業だけ（同日夜の Daisuke 指示で管理者限定をやめた）。
+  //   テストモードの作業は予約でも取り消せる（何も送っていないので、スマホから消すだけ）
+  if (canCancelJob(c)) html += '<button type="button" class="btn mini ghost" id="jobCancel" style="margin-top:28px;color:var(--red)">' + t('job_cancel') + '</button>';
+
+  $('main').innerHTML = html;
+  bindStrips();
+  bindJob();
+  var jc = $('jobCancel'); if (jc) jc.onclick = cancelCurJob;
+  var qo = $('qrOpen'); if (qo) qo.onclick = function () { openQr(c); };
+  if (c.mode === 'shop') bindSjJob(c);
+  renderBar();
+  updSendBn();
+}
+
+// ── 送信の帯（2026-11-13）: 開始・送るを押した後、「まだしまわないで」と「しまって大丈夫」を一目で ──
+//   写真を撮ったそばから送る作業（c.pre）だけ。送っている間は画面が自動で消えないようにし（対応端末のみ）、送り終えたら短い音。
+var JOB_REC = { job_start: 1, job_end: 1, job_photo: 1, job_start_notice: 1 };
+var wakeS = null, wakeAsk = false, sndCtx = null, bnWasPending = false;
+var bnSince = 0, bnTimer = null, SEND_WAIT_MS = 20000;   // 押してからこの時間で送り切れなければ「待たなくていい」に切り替える
+function sendSlow() { return navigator.onLine === false || (bnSince > 0 && Date.now() - bnSince > SEND_WAIT_MS); }
+function recPending(r) { return JOB_REC[r.kind] && (r.status === 'local' || r.status === 'sending'); }
+function jobPend(c) { return (S.obList || []).filter(function (r) { return c && r.job_client_id === c.jobCid && recPending(r); }).length; }
+function sendBnOn(c) { return !!(c && c.pre && !c.test && c.startQueued && (c.step === 'work' || c.step === 'done')); }
+function sendBnHtml(c) {
+  var n = jobPend(c);
+  // 送っている途中: 画面を開いたままに。圏外・20秒たっても送り切れない時は、待たせずに「あとで自動で送ります」
+  if (n > 0) return '<div class="strip warn sendbn">' + (sendSlow() ? '📵' : '📡') + ' <div class="grow">' + t(sendSlow() ? 'send_later' : 'send_wait', { n: n }) + '</div></div>';
+  // 送れない記録（要確認）がある時は「届きました」と出さない（上の赤い帯が「管理者に連絡」と案内する）
+  if ((S.obList || []).some(function (r) { return r.job_client_id === c.jobCid && JOB_REC[r.kind] && r.status === 'review'; })) return '';
+  // 送り終えた: 作業中の画面では開始から2分だけ出す（ずっと出すと邪魔）。完了の画面では出したまま
+  if (c.step === 'done' || (c.startAt && Date.now() - Date.parse(c.startAt) < 120000)) return '<div class="strip ok sendbn">✅ <div class="grow">' + t('send_ok') + '</div></div>';
+  return '';
+}
+function wakeOn() {
+  try {
+    if (wakeS || wakeAsk || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+    wakeAsk = true;   // 返事が来る前に重ねて頼まない（解放できない指定が残るのを防ぐ）
+    navigator.wakeLock.request('screen').then(function (s) {
+      wakeAsk = false; wakeS = s;
+      if (s.addEventListener) s.addEventListener('release', function () { if (wakeS === s) wakeS = null; });
+    }).catch(function () { wakeAsk = false; });
+  } catch (e) { wakeAsk = false; }
+}
+function wakeOff() { try { if (wakeS) { var s = wakeS; wakeS = null; s.release(); } } catch (e) {} }
+function sndArm() {
+  try {
+    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    if (!sndCtx) sndCtx = new AC();
+    if (sndCtx.state === 'suspended') sndCtx.resume();
+  } catch (e) {}
+}
+function sndOk() {
+  try {
+    if (!sndCtx || sndCtx.state !== 'running') return;
+    var o = sndCtx.createOscillator(), g = sndCtx.createGain();
+    o.frequency.value = 880; g.gain.value = 0.15; o.connect(g); g.connect(sndCtx.destination);
+    o.start(); o.stop(sndCtx.currentTime + 0.18);
+  } catch (e) {}
+}
+function updSendBn() {
+  // 作業の記録・写真を送っている間は、画面を自動で消さない（圏外の時は電池のために消えるに任せる）
+  if ((S.obList || []).some(recPending) && !sendSlow()) wakeOn(); else wakeOff();
+  var c = S.cur, el = $('sendBn');
+  if (S.view !== 'job' || !el || !sendBnOn(c)) { bnWasPending = false; if (bnTimer) { clearInterval(bnTimer); bnTimer = null; } return; }
+  var n = jobPend(c);
+  el.innerHTML = sendBnHtml(c);
+  if (bnWasPending && n === 0) sndOk();
+  bnWasPending = n > 0;
+  // 送っている間だけ3秒おきに見直す（20秒の切り替えのため）
+  if (n > 0 && !bnTimer) bnTimer = setInterval(updSendBn, 3000);
+  if (n === 0 && bnTimer) { clearInterval(bnTimer); bnTimer = null; }
+}
+
+function bindJob() {
+  var c = S.cur;
+  var dm = $('dmap'); if (dm) dm.onclick = function (e) {
+    var r = dm.getBoundingClientRect(); var x = Math.round((e.clientX - r.left) / r.width * 100), y = Math.round((e.clientY - r.top) / r.height * 100);
+    if (x < 8 || x > 92 || y < 8 || y > 92) return; c.dmg.push({ x: x, y: y, img: '', memo: '' }); c.noDamage = false; saveDraft(); renderJob();
+  };
+  document.querySelectorAll('[data-dmgph]').forEach(function (inp) { inp.onchange = function () { if (!inp.files[0]) return; readShrunk(inp.files[0], function (u) { var d = c.dmg[+inp.getAttribute('data-dmgph')]; if (!d) return; d.img = u; preQueue(c, 'before', 'D', d, 'pcid', u); saveDraft(); renderJob(); }, JOB_PHOTO_MAX, JOB_PHOTO_Q); }; });
+  document.querySelectorAll('[data-dmgmemo]').forEach(function (inp) { inp.oninput = function () { c.dmg[+inp.getAttribute('data-dmgmemo')].memo = inp.value; saveDraft(); }; });
+  document.querySelectorAll('[data-dmgdel]').forEach(function (b) { b.onclick = function () { c.dmg.splice(+b.getAttribute('data-dmgdel'), 1); saveDraft(); renderJob(); }; });
+  var dn = $('dmgNone'); if (dn) dn.onclick = function () { c.noDamage = !c.noDamage; saveDraft(); renderJob(); };
+
+  var sh = $('shoot'); if (sh) sh.onchange = function () { if (!sh.files[0]) return; var shots = shotsFor(c.job, c.step); readShrunk(sh.files[0], function (u) {
+    var id = shots[c.shotIdx].id, had = !!c.photos[id];
+    c.photos[id] = u; if (!c.pc) c.pc = {};
+    preQueue(c, c.step === 'after' ? 'after' : 'before', id.replace(/^(before|after)_/, ''), c.pc, id, u);   // 撮ったそばから送る
+    saveDraft();
+    if (had) renderJob(); else advanceShot();   // 撮り直しはその枠に残る・新しく撮ったら次の枠へ
+  }, JOB_PHOTO_MAX, JOB_PHOTO_Q); };
+  var sk = $('skipShot'); if (sk) sk.onclick = function () { advanceShot(); };
+  document.querySelectorAll('[data-shot]').forEach(function (b) { b.onclick = function () { c.shotIdx = +b.getAttribute('data-shot'); renderJob(); }; });
+
+  document.querySelectorAll('[data-svc]').forEach(function (b) { b.onclick = function () {
+    var k = b.getAttribute('data-svc');
+    if (c.paused) { toast('⏸ ' + t('paused_now'), 'warn'); return; }   // 中断中は先に「再開」
+    setActive(c, c.active === k ? null : k);   // もう一度押す = このサービス完了
+    saveDraft(); renderJob();
+  }; });
+  document.querySelectorAll('[data-tog]').forEach(function (b) { b.onclick = function () { var k = b.getAttribute('data-tog'); c.svc[k].skip = !c.svc[k].skip; saveDraft(); renderJob(); }; });
+  document.querySelectorAll('[data-pay]').forEach(function (b) { b.onclick = function () {
+    c.pay = b.getAttribute('data-pay');
+    if (c.pay === 'shopref') c.src = 'shop';   // 紹介のお客さん＝流入元もお店
+    applyShopAmount(c); saveDraft(); renderJob();
+  }; });
+  document.querySelectorAll('[data-src]').forEach(function (b) { b.onclick = function () { c.src = b.getAttribute('data-src'); saveDraft(); renderJob(); }; });
+  var ss = $('shopSel'); if (ss) ss.onchange = function () { c.shop = ss.value || ''; applyShopAmount(c); saveDraft(); renderJob(); };
+  var am = $('amt'); if (am) am.oninput = function () { c.amount = parseFloat(am.value) || 0; saveDraft(); renderBar(); };
+
+  var pb = $('jobPause'); if (pb) pb.onclick = function () { pauseJob(c); saveDraft(); renderJob(); renderBar(); };
+  var rb = $('jobResume'); if (rb) rb.onclick = function () { resumeJob(c); saveDraft(); renderJob(); renderBar(); };
+  if (c.step === 'work') {
+    timerId = setInterval(function () {
+      var pzv = $('pzv'); if (pzv && c.paused) pzv.textContent = hms((Date.now() - Date.parse(c.paused.from)) / 1000);
+      var tv = $('tv'); if (tv) tv.textContent = hms(totalSvcSec(c));
+      if (c.active && !c.paused) { var el = document.querySelector('[data-tv="' + c.active + '"]'); if (el) el.textContent = '▶ ' + hms(svcSec(c.svc[c.active])); }
+    }, 1000);
+  }
+}
+
+function advanceShot() {
+  var c = S.cur, shots = shotsFor(c.job, c.step), next = -1;
+  for (var i = c.shotIdx + 1; i < shots.length; i++) { if (!c.photos[shots[i].id]) { next = i; break; } }
+  if (next < 0) for (var k = 0; k < shots.length; k++) { if (shots[k].req && !c.photos[shots[k].id]) { next = k; break; } }
+  if (next < 0) next = Math.min(c.shotIdx + 1, shots.length - 1);
+  c.shotIdx = next; saveDraft(); renderJob(); window.scrollTo(0, 0);
+}
+function goStep(s) { S.cur.step = s; S.cur.shotIdx = 0; saveDraft(); renderJob(); window.scrollTo(0, 0); }
+
+function renderBar() {
+  var bar = $('bar'), html = '';
+  if (S.view === 'shopjob' || S.view === 'shopnew') { sjBar(bar); return; }
+  if (S.view === 'new') {
+    var okNew = S.nj.menu.length > 0 && (!S.nj.res || !!S.nj.who);   // レジデンスを選んだら 住人／スタッフ も選ぶ（2026-10-31）
+    bar.innerHTML = '<div class="in"><button type="button" class="btn green" id="next" ' + (okNew ? '' : 'disabled') + '>▶ ' + t('btn_next') + '</button></div>';
+    bar.hidden = false; $('next').onclick = startNewJob; return;
+  }
+  var c = S.cur, j = c.job, pg;
+  if (c.step === 'check' && c.mode === 'shop') {
+    html = '<button type="button" class="btn green" id="next" ' + (sjDamageReady(c) ? '' : 'disabled') + '>' + t('sj_go') + '</button>';
+  } else if (c.step === 'before' && c.mode === 'shop') {
+    pg = shotProg(shotsFor(j, 'before'), c.photos);
+    html = '<div class="prog"><span>📷</span><span class="b"><i style="width:' + (pg.n ? Math.round(pg.got / pg.n * 100) : 0) + '%"></i></span><span class="num">' + pg.got + '/' + pg.n + '</span></div>' +
+      '<button type="button" class="btn" id="next" ' + (pg.ok ? '' : 'disabled') + '>' + t('btn_next') + ' › <small>' + t('damage_title') + '</small></button>';
+  } else if (c.step === 'confirm') {
+    html = '<button type="button" class="btn green" id="next" ' + (sjCanSend(c) ? '' : 'disabled') + '>' + t('sj_send') + '</button>';
+  } else if (c.step === 'check') {
+    var ready = c.dmg.length > 0 || c.noDamage;   // 電装5点は外した（2026-10-29）。「傷なし」か傷の記録で進む
+    html = '<button type="button" class="btn" id="next" ' + (ready ? '' : 'disabled') + '>' + t('btn_next') + ' › <small>' + t('photo_before') + '</small></button>';
+  } else if (c.step === 'before') {
+    pg = shotProg(shotsFor(j, 'before'), c.photos);
+    html = '<div class="prog"><span>📷</span><span class="b"><i style="width:' + (pg.n ? Math.round(pg.got / pg.n * 100) : 0) + '%"></i></span><span class="num">' + pg.got + '/' + pg.n + '</span></div>' +
+      '<button type="button" class="btn green" id="next" ' + (pg.ok ? '' : 'disabled') + '>▶ ' + t('btn_start') + '</button>';
+  } else if (c.step === 'work') {
+    var anyTime = Object.keys(c.svc).some(function (k) { return svcSec(c.svc[k]) > 0; });
+    html = '<button type="button" class="btn red" id="next" ' + (anyTime ? '' : 'disabled') + '>■ ' + t('btn_finish') + '</button>';
+  } else if (c.step === 'after') {
+    pg = shotProg(shotsFor(j, 'after'), c.photos);
+    html = '<div class="prog"><span>📷</span><span class="b"><i style="width:' + (pg.n ? Math.round(pg.got / pg.n * 100) : 0) + '%"></i></span><span class="num">' + pg.got + '/' + pg.n + '</span></div>' +
+      '<button type="button" class="btn" id="next" ' + (pg.ok ? '' : 'disabled') + '>' + t('btn_next') + ' › <small>' + t('pay_title') + '</small></button>';
+  } else if (c.step === 'close') {
+    html = '<button type="button" class="btn green" id="next" ' + (canSavePay(c) ? '' : 'disabled') + '>💾 ' + t('btn_save') + '</button>';
+  } else {
+    html = '<button type="button" class="btn" id="next">‹ ' + t('tab_today') + '</button>';
+  }
+  bar.innerHTML = '<div class="in">' + html + '</div>';
+  bar.hidden = false;
+  $('next').onclick = function () {
+    var btn = this; btn.disabled = true; sndArm(); bnSince = Date.now();
+    if (c.mode === 'shop' && c.step === 'before') goStep('check');
+    else if (c.mode === 'shop' && c.step === 'check') sjStartWork(c, btn);
+    else if (c.mode === 'shop' && c.step === 'after') goStep('confirm');
+    else if (c.step === 'confirm') sjSend(c, btn);
+    else if (c.step === 'check') goStep('before');
+    else if (c.step === 'before') {
+      c.startAt = new Date().toISOString();
+      setActive(c, j.menu[0]);
+      queueStart(c).then(function () { c.startQueued = true; saveDraft(); toast('📥 ' + t('offline_saved'), 'ok'); goStep('work'); })
+        .catch(function () { btn.disabled = false; idbFail(); });
+    }
+    else if (c.step === 'work') { resumeJob(c); setActive(c, null); c.endAt = new Date().toISOString(); goStep('after'); }
+    else if (c.step === 'after') goStep('close');
+    else if (c.step === 'close') {
+      queueEnd(c).then(function () {
+        S.done[j.id] = { pay: c.pay, amountDone: c.pay === 'free' ? 0 : (Number(c.amount) || 0), menuDone: Object.keys(c.svc).filter(function (k) { return !c.svc[k].skip; }), test: !!c.test };
+        Outbox.kvSet('done:' + ppDate(0), S.done).catch(function () {});
+        c.step = 'done'; Outbox.kvDel('draft').catch(function () {}); renderJob(); window.scrollTo(0, 0);
+      }, function () { btn.disabled = false; idbFail(); });
+    }
+    else { S.view = 'home'; S.cur = null; Outbox.kvDel('draft'); render(); }
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  お店の仕事（2026-10-27 Daisuke 裁可・LUXE Auto の作業から見直し）
+//  お店を選ぶ → 車・サービス・値段（お店と決めた金額）→ 作業前の写真 → 傷・へこみ → 作業 → 作業後の写真 → 送る前の確認
+//  店の車 = payment_type 'shop'、紹介のお客さん = 'shopref'、請求は ShopInvoice.gs（v7 @95 のままでも動く）
+//  請求が止まらないよう v2.list_price は「定価（メニューの値段）とお店と決めた金額の大きい方」を送る
+//  2026-10-28 サーバー側 v7/FieldShopMode.gs: price_mode 'agreed' の店の車は定価×率で検算せず、管理グループに「お店と決めた金額」
+//    （目安の 0.5〜1.5倍の外は注意＝ sjOff と同じ）。傷の文章をお店へ（SHOP_DAMAGE_NOTE=on）。お店一覧の linked
+// ═══════════════════════════════════════════════════════════════
+function sjNum(v) { var n = parseFloat(v); return isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0; }
+function sjRound(n) { return Math.round(n * 100) / 100; }
+// 目安: 店の車 = 業者価格（定価 ×(100−店の率)%）、紹介のお客さん = 定価。メニューに値段がない（BODY など）時は 0
+function sjGuide(job, who, rate) {
+  var g = priceOf({ menu: job.menu || [], size: job.size });
+  if (!(g > 0)) return 0;
+  return who === 'ref' ? sjRound(g) : sjRound(g * (100 - (rate == null ? 30 : rate)) / 100);
+}
+function sjRunning() { return S.cur && S.cur.startQueued && S.cur.step !== 'done'; }
+
+// 「この作業を取り消す」（2026-11-05 Daisuke「両方直して」→ 同日夜「現場スタッフのアプリでも出来るように」で全スタッフ）
+//   まだ送れていない記録は箱から消し、開始が届いた（かもしれない）時だけサーバーへ取り消しを送る
+//   （Outbox.cancelJob → v7/JobCancel.gs が作業記録を「中断」にし、管理グループに知らせる）。端末の下書きと今日の一覧からも消す
+var cancelling = false;
+// 2026-11-05 夜 Daisuke「押し間違えたら Daisuke に連絡 でなくて、現場スタッフのアプリでも出来るようにしてよ」→ 全スタッフに出す
+//   予約のない作業（お店の仕事・予約なしのお客さん）だけ。予約の作業はサーバーも受け付けない（HAS_BOOKING）ので出さない。テストモードの作業はいつでも
+function canCancelJob(c) {
+  if (!c || c.step === 'done') return false;
+  if (c.test) return true;
+  return !c.job.bookingId;
+}
+function cancelCurJob() {
+  var c = S.cur;
+  if (cancelling || !canCancelJob(c)) return;
+  if (!window.confirm(t('job_cancel_q'))) return;
+  cancelling = true;
+  clearTimeout(draftTimer);
+  busy('取り消し中…');   // 待つ間は画面を触れないようにする（取り消しの途中で別の作業を開かない）
+  var j = c.job, id = Outbox.uuid();
+  var p = { client_id: id, job_client_id: c.jobCid, request_id: id, name: j.name || '', carModel: j.car || '', plate: j.plate || '',
+            v2: { mode: c.mode || '', shop_id: c.mode === 'shop' ? (c.shop || '') : '', residence_id: j.resId || '', step: c.step, test: !!c.test } };
+  Outbox.cancelJob(c.jobCid, p, { started: !!c.startQueued }).then(function (r) {
+    cancelling = false; busy('');
+    if (r && r.busy) { toast('通信中のため、まだ取り消せません。少し待ってもう一度', 'warn'); return; }
+    if (r && r.ended) { toast(t('job_cancel_ng'), 'warn'); return; }
+    if (S.cur === c) { S.cur = null; Outbox.kvDel('draft'); }
+    S.local = S.local.filter(function (l) { return l.id !== j.id; }); Outbox.kvSet('local', S.local);
+    S.view = 'home'; S.tab = 'today'; render(); window.scrollTo(0, 0);
+    toast('🗑 ' + t('job_cancelled'), 'ok');
+  }, function () { cancelling = false; busy(''); toast('⚠', 'warn'); });
+}
+function sjFreq(id) { return (S.shopFreq && S.shopFreq[id]) || { n: 0, last: '' }; }
+function sjBumpFreq(id) {
+  if (!id) return;
+  var f = sjFreq(id); S.shopFreq[id] = { n: (f.n || 0) + 1, last: ppDate(0) };
+  Outbox.kvSet('shop_freq', S.shopFreq);
+}
+// グループと連携済みのお店（2026-10-28 サーバーが linked を返す。古いサーバー＝linked なしは全部を連携済みとみなす）
+function sjLinked() { return (S.shops || []).filter(function (sp) { return sp.linked !== false; }); }
+function sjFavs(max) {
+  return sjLinked().filter(function (sp) { return sjFreq(sp.id).n > 0; })
+    .sort(function (a, b) { var fa = sjFreq(a.id), fb = sjFreq(b.id); return (fb.n - fa.n) || (fb.last > fa.last ? 1 : fb.last < fa.last ? -1 : 0); })
+    .slice(0, max || 6);
+}
+function sjShopName(id) { var sp = (S.shops || []).filter(function (x) { return x.id === id; })[0]; return sp ? sp.name : id; }
+function sjChips(list, attr) {
+  return list.map(function (sp) { return '<button type="button" class="sc gold" ' + attr + '="' + esc(sp.id) + '">' + esc(sp.name) + '</button>'; }).join('');
+}
+
+// ── ホーム（作業タブ）の一番上 ──
+function sjHomeHtml() {
+  var h = '<button type="button" class="shopbtn" id="sjStart"><b>' + t('sj_start') + '</b><span>' + t('sj_start_s') + '</span></button>';
+  var fav = sjFavs(6);
+  if (fav.length) h += '<div class="card"><div class="band">' + t('sj_fav') + '</div><div class="body" style="padding:10px 14px"><div class="hs">' + sjChips(fav, 'data-sjshop') + '</div></div></div>';
+  return h;
+}
+function bindSjHome() {
+  var b = $('sjStart'); if (b) b.onclick = function () {
+    if (sjRunning()) { toast(t('job_running'), 'warn'); S.view = 'job'; render(); return; }
+    S.shopQ = ''; S.view = 'shoppick'; render(); window.scrollTo(0, 0);
+  };
+  document.querySelectorAll('[data-sjshop]').forEach(function (x) { x.onclick = function () { var id = x.getAttribute('data-sjshop'); sjOpenShop(id, sjShopName(id), false); }; });
+}
+function sjOpenShop(id, name, isNew) {
+  if (sjRunning()) { toast(t('job_running'), 'warn'); S.view = 'job'; render(); return; }
+  S.sj = { shop: id || '', shopName: name || '', newShop: !!isNew, who: 'shop', car: '', plate: '', size: 'SEDAN', menu: [], price: '', priceAuto: true, repaint: '', vinImg: null };
+  S.view = 'shopjob'; render(); window.scrollTo(0, 0);
+}
+
+// ── お店を選ぶ ──
+function sjListHtml() {
+  var q = String(S.shopQ || '').trim().toLowerCase();
+  var list = sjLinked().filter(function (sp) { return !q || String(sp.name).toLowerCase().indexOf(q) >= 0 || String(sp.id).toLowerCase().indexOf(q) >= 0; })
+    .sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+  if (!list.length) return '<div class="note" style="padding:10px 0">' + (S.shops && S.shops.length ? t('sj_none') : '⏳ ' + t('loading')) + '</div>';
+  return list.map(function (sp) {
+    var f = sjFreq(sp.id), sub = f.n ? '🕘 ' + f.last.slice(8, 10) + '/' + f.last.slice(5, 7) + ' · ×' + f.n : '';
+    return '<button type="button" data-sjpick="' + esc(sp.id) + '"><span>' + esc(sp.name) + (sub ? '<small class="num">' + sub + '</small>' : '') + '</span><span style="color:var(--blue)">›</span></button>';
+  }).join('');
+}
+function bindSjList() {
+  document.querySelectorAll('[data-sjpick]').forEach(function (x) { x.onclick = function () { var id = x.getAttribute('data-sjpick'); sjOpenShop(id, sjShopName(id), false); }; });
+}
+function renderShopPick() {
+  var fav = sjFavs(8), html = stripsHtml();
+  html += '<input class="srch" id="sjQ" type="search" autocomplete="off" placeholder="' + esc(t('sj_search')) + '" value="' + esc(S.shopQ || '') + '">';
+  if (fav.length) html += '<div class="card"><div class="band">' + t('sj_fav_order') + '</div><div class="body" style="padding:10px 14px"><div class="hs">' + sjChips(fav, 'data-sjpick') + '</div></div></div>';
+  html += '<div class="card"><div class="band">' + t('sj_all') + '<span class="r num">' + sjLinked().length + '</span></div><div class="body" style="padding:2px 14px"><div class="slist" id="sjList">' + sjListHtml() + '</div></div></div>';
+  html += '<button type="button" class="newshop" id="sjNew">' + t('sj_new') + '</button>';
+  $('main').innerHTML = html;
+  bindStrips(); bindSjList();
+  $('sjQ').oninput = function () { S.shopQ = this.value; $('sjList').innerHTML = sjListHtml(); bindSjList(); };
+  $('sjNew').onclick = function () { S.sj = { shopName: '' }; S.view = 'shopnew'; render(); };
+  $('bar').hidden = true; $('bar').innerHTML = '';   // お店を選ぶ画面は下のボタンなし
+}
+// 新しいお店の名前が、店マスターにあるお店（グループがまだのお店も）と同じなら、そのお店を選べるように（2026-10-28）
+function sjSuggest(name) {
+  var q = String(name || '').trim().toLowerCase();
+  if (q.length < 2) return [];
+  return (S.shops || []).filter(function (sp) { return String(sp.name).toLowerCase().indexOf(q) >= 0 || String(sp.id).toLowerCase().indexOf(q) >= 0; })
+    .sort(function (a, b) { return (a.linked === false) - (b.linked === false) || String(a.name).localeCompare(String(b.name)); }).slice(0, 5);
+}
+function sjSugHtml() {
+  var list = sjSuggest(S.sj && S.sj.shopName);
+  return list.length ? '<div class="card"><div class="band">' + t('sj_pick') + '</div><div class="body" style="padding:10px 14px"><div class="hs" style="flex-wrap:wrap">' + sjChips(list, 'data-sjsug') + '</div></div></div>' : '';
+}
+function bindSjSug() {
+  document.querySelectorAll('[data-sjsug]').forEach(function (x) { x.onclick = function () { var id = x.getAttribute('data-sjsug'); sjOpenShop(id, sjShopName(id), false); }; });
+}
+function renderShopNew() {
+  $('main').innerHTML = '<div class="card"><div class="body"><div class="fld"><label>' + t('sj_new_name') + '</label><input id="sjName" autocomplete="off" value="' + esc((S.sj && S.sj.shopName) || '') + '"></div></div></div><div id="sjSug">' + sjSugHtml() + '</div>';
+  $('sjName').oninput = function () { S.sj.shopName = this.value; $('sjSug').innerHTML = sjSugHtml(); bindSjSug(); renderBar(); };
+  bindSjSug();
+  renderBar();
+}
+
+// ── 車・サービス・値段（1画面） ──
+function sjPriceHtml(o, guide, who) {
+  return '<div class="big-amt"><input type="number" inputmode="decimal" id="pz" min="0" max="2000" placeholder="0" value="' + (o.price === '' || o.price == null ? '' : esc(o.price)) + '"><span>$</span></div>' +
+    '<div class="pstep">' + [-5, -1, 1, 5].map(function (d) { return '<button type="button" data-pd="' + d + '">' + (d > 0 ? '+' : '−') + Math.abs(d) + '</button>'; }).join('') + '</div>' +
+    '<div class="phint" id="pzHint">' + sjHintInner(sjNum(o.price), guide, who) + '</div>';
+}
+function sjOff(p, guide) { return guide > 0 && p > 0 && (p < guide * 0.5 || p > guide * 1.5); }
+function sjHintInner(p, guide, who) {
+  if (!(guide > 0)) return '<span>' + t(p > 0 ? 'sj_later_ok' : 'sj_no_guide') + '</span>';
+  var d = sjRound(p - guide);
+  return '<span>' + t(who === 'ref' ? 'sj_guide_ref' : 'sj_guide_shop', { v: guide }) + '</span>' +
+    (p > 0 ? '<span class="d' + (sjOff(p, guide) ? ' warn' : '') + '">' + (d === 0 ? t('sj_diff_eq') : t('sj_diff', { s: d > 0 ? '+' : '−', v: Math.abs(d) })) + '</span>' : '');
+}
+function bindSjPrice(o, guide, who, onChange) {
+  var inp = $('pz'); if (!inp) return;
+  var upd = function () { $('pzHint').innerHTML = sjHintInner(sjNum(o.price), guide, who); if (onChange) onChange(); };
+  inp.oninput = function () { o.price = inp.value; upd(); };
+  document.querySelectorAll('[data-pd]').forEach(function (b) { b.onclick = function () {
+    var v = Math.max(0, Math.min(2000, sjNum(o.price) + Number(b.getAttribute('data-pd'))));
+    o.price = v ? String(sjRound(v)) : ''; inp.value = o.price; upd();
+  }; });
+}
+function renderShopJob() {
+  var sj = S.sj, rate = shopRateOf(sj.shop), guide = sjGuide(sj, sj.who, rate), html = '';
+  // 金額を自分で直すまでは、サービス・車の大きさ・店の車/紹介を変えるたびに目安を入れておく（2026-10-28 Daisuke）
+  if (sj.priceAuto !== false) sj.price = guide > 0 ? String(guide) : '';
+  html += '<div class="seg2"><button type="button" data-sjwho="shop" class="' + (sj.who === 'shop' ? 'on' : '') + '">' + t('sj_who_shop') + '</button><button type="button" data-sjwho="ref" class="' + (sj.who === 'ref' ? 'on' : '') + '">' + t('sj_who_ref') + '</button></div>';
+  html += '<div class="card"><div class="body">' +
+    '<div class="fld"><label>' + t('car') + '</label><input id="sjCar" autocomplete="off" value="' + esc(sj.car) + '"></div>' +
+    '<div class="fld"><label>' + t('sj_plate') + '</label><div class="vin"><input id="sjPlate" autocomplete="off" value="' + esc(sj.plate) + '">' +
+      (sj.vinImg ? '<img src="' + sj.vinImg + '" alt="">' : '') +
+      '<span class="cambtn">' + t('sj_shoot') + '<input type="file" accept="image/*" capture="environment" id="sjVin"></span></div></div>' +
+    '<div class="seg2"><button type="button" data-sjsize="SEDAN" class="' + (sj.size === 'SEDAN' ? 'on' : '') + '">🚗 ' + t('size_sedan') + '</button><button type="button" data-sjsize="SUV" class="' + (sj.size === 'SUV' ? 'on' : '') + '">🚙 ' + t('size_suv') + '</button></div>' +
+    '</div></div>';
+  html += '<div class="card"><div class="band">' + t('sj_svc') + '</div><div class="body"><div class="hs" style="flex-wrap:wrap">' +
+    Object.keys(MENU).map(function (k) { return '<button type="button" class="sc' + (sj.menu.indexOf(k) >= 0 ? ' on' : '') + '" data-sjsvc="' + k + '">' + (sj.menu.indexOf(k) >= 0 ? '✓ ' : '') + menuLabelH(k) + '</button>'; }).join('') +
+    '</div></div></div>';
+  html += '<div class="card"><div class="band">' + t(sj.who === 'ref' ? 'sj_pay_ref' : 'sj_pay_shop') + '<span class="r" style="font-weight:500">' + t('sj_later_ok') + '</span></div><div class="body">' + sjPriceHtml(sj, guide, sj.who) + '</div></div>';
+  if (sj.menu.indexOf('BODY') >= 0) {
+    html += '<div class="card"><div class="band">' + t('sj_rp') + '<span class="r" style="font-weight:500">' + t('sj_rp_s') + '</span></div><div class="body">' +
+      '<div class="seg2 three">' + [['1', 'sj_yes'], ['0', 'sj_no'], ['2', 'sj_unk']].map(function (o) { return '<button type="button" data-sjrp="' + o[0] + '" class="' + (sj.repaint === o[0] ? 'on' : '') + '">' + t(o[1]) + '</button>'; }).join('') + '</div>' +
+      (sj.repaint === '1' || sj.repaint === '2' ? '<div class="strip warn"><div class="grow">' + t('sj_rp_note') + '</div></div>' : '') + '</div></div>';
+  }
+  $('main').innerHTML = html;
+  $('sjCar').oninput = function () { sj.car = this.value; renderBar(); };
+  $('sjPlate').oninput = function () { sj.plate = this.value; renderBar(); };
+  $('sjVin').onchange = function () { var f = this.files[0]; if (!f) return; readShrunk(f, function (u) { sj.vinImg = u; renderShopJob(); }); };
+  document.querySelectorAll('[data-sjwho]').forEach(function (b) { b.onclick = function () { sj.who = b.getAttribute('data-sjwho'); renderShopJob(); }; });
+  document.querySelectorAll('[data-sjsize]').forEach(function (b) { b.onclick = function () { sj.size = b.getAttribute('data-sjsize'); renderShopJob(); }; });
+  document.querySelectorAll('[data-sjrp]').forEach(function (b) { b.onclick = function () { sj.repaint = b.getAttribute('data-sjrp'); renderShopJob(); }; });
+  document.querySelectorAll('[data-sjsvc]').forEach(function (b) { b.onclick = function () {
+    var k = b.getAttribute('data-sjsvc'), i = sj.menu.indexOf(k);
+    if (i >= 0) sj.menu.splice(i, 1);
+    else { EXCL.forEach(function (g) { if (g.indexOf(k) >= 0) sj.menu = sj.menu.filter(function (x) { return g.indexOf(x) < 0; }); }); sj.menu.push(k); }
+    renderShopJob();
+  }; });
+  bindSjPrice(sj, guide, sj.who, function () { sj.priceAuto = !sjNum(sj.price); });   // 空にしたら目安に戻す
+  renderBar();
+}
+function sjBar(bar) {
+  var ok, label;
+  if (S.view === 'shopnew') { ok = !!(S.sj && String(S.sj.shopName || '').trim()); label = '▶ ' + t('btn_next'); }
+  else { ok = !!(S.sj && S.sj.menu.length && (String(S.sj.car || '').trim() || String(S.sj.plate || '').trim() || S.sj.vinImg)); label = t('sj_next_photos'); }
+  bar.innerHTML = '<div class="in"><button type="button" class="btn green" id="next" ' + (ok ? '' : 'disabled') + '>' + label + '</button></div>';
+  bar.hidden = false;
+  $('next').onclick = function () {
+    if (S.view === 'shopnew') { sjOpenShop('', String(S.sj.shopName).trim(), true); return; }
+    sjStartJob();
+  };
+}
+// 予約なしの作業と同じ「今日の一覧」に入れて、作業の流れ（S.cur）を始める
+function sjStartJob() {
+  var sj = S.sj; if (!sj || !sj.menu.length) return;
+  if (sjRunning()) { toast(t('job_running'), 'warn'); S.view = 'job'; render(); return; }
+  var item = { id: 'L-' + Outbox.uuid().slice(0, 8), bookingId: '', date: ppDate(0), time: hhmm(ppNow()),
+               name: (sj.newShop ? '🆕 ' : '') + sj.shopName, place: sj.shopName, store: false, car: String(sj.car || '').trim(), plate: String(sj.plate || '').trim(),
+               size: sj.size, menu: sj.menu.slice(), chatId: '', amount: 0, status: 'wait',
+               mode: 'shop', shop: sj.shop || '', newShop: !!sj.newShop, who: sj.who, price: sj.price, repaint: sj.repaint || '', test: TEST };
+  S.local.push(item); Outbox.kvSet('local', S.local);
+  var vin = sj.vinImg || null;
+  S.sj = null;
+  openItem(item.id);
+  if (S.cur && S.cur.job.id === item.id) { S.cur.vinImg = vin; if (vin) preQueue(S.cur, 'before', 'V', S.cur.pc || (S.cur.pc = {}), 'vin', vin); saveDraft(); }
+}
+// openItem から呼ぶ: 一覧の項目（お店の仕事）から作業の状態を作る
+function sjInitCur(c, job) {
+  c.mode = 'shop'; c.shop = job.shop || ''; c.shopName = job.place || job.name || ''; c.newShop = !!job.newShop;
+  c.shopAtStart = !!c.shop; c.who = job.who === 'ref' ? 'ref' : 'shop'; c.price = job.price == null ? '' : String(job.price);
+  c.repaint = job.repaint || ''; c.rate = shopRateOf(c.shop); c.src = 'shop'; c.step = 'before'; c.amount = 0; c.free = false;
+}
+
+// ── 傷・へこみ（作業前の写真のあと）。1か所ずつ写真＋ひとこと、無ければ「傷なし」 ──
+function sjDamageReady(c) { return c.dmg.length ? c.dmg.every(function (d) { return !!d.img; }) : !!c.noDamage; }
+function sjDamageHtml(c) {
+  var miss = c.dmg.some(function (d) { return !d.img; });
+  return '<div class="card"><div class="band">' + t('sj_dmg') + '<span class="r num">' + c.dmg.length + '</span></div><div class="body">' +
+    '<div class="note">👆 ' + t('damage_tap') + '</div><div class="dmap" id="dmap">' + CAR_TOP +
+    c.dmg.map(function (d, i) { return '<span class="mk" style="left:' + d.x + '%;top:' + d.y + '%">' + (i + 1) + '</span>'; }).join('') + '</div>' +
+    (c.dmg.length ? '<div class="dmg-list">' + c.dmg.map(function (d, i) {
+      return '<div class="dmg"><span class="no">' + (i + 1) + '</span><span class="ph">' + (d.img ? '<img src="' + d.img + '" alt="">' : '📷') + '<input type="file" accept="image/*" capture="environment" data-dmgph="' + i + '"></span><input class="memo" data-dmgmemo="' + i + '" value="' + esc(d.memo) + '" placeholder="' + esc(t('note')) + '"><button type="button" class="x" data-dmgdel="' + i + '">✕</button></div>';
+    }).join('') + '</div>' : '') +
+    (miss ? '<div class="strip err"><div class="grow">📷 ' + t('sj_dmg_need_photo') + '</div></div>' : '') +
+    (c.dmg.length ? '' : '<button type="button" class="btn sm ' + (c.noDamage ? 'green' : 'ghost') + '" id="dmgNone">✓ ' + t('damage_none') + '</button>') +
+    '<div class="note">' + t('sj_dmg_note') + '</div></div></div>';
+}
+function sjStartWork(c, btn) {
+  if (!sjDamageReady(c)) { btn.disabled = false; return; }
+  c.startAt = new Date().toISOString();
+  setActive(c, c.job.menu[0]);
+  queueStart(c).then(function () { c.startQueued = true; sjBumpFreq(c.shop); saveDraft(); toast('📥 ' + t('offline_saved'), 'ok'); goStep('work'); })
+    .catch(function () { btn.disabled = false; idbFail(); });
+}
+
+// ── 作業中: 値段をすぐ直せる ──
+function sjWorkPriceHtml(c) {
+  if (c.editPrice) return '<div class="card"><div class="band">' + t('amount') + '</div><div class="body">' + sjPriceHtml(c, sjGuide(c.job, c.who, c.rate), c.who) + '</div></div>';
+  // 中身は1つの span に（.btn は grid なので、文言・金額・かっこが別々の行に積まれていた・2026-11-05）
+  return '<button type="button" class="btn sm ghost" id="sjEdit"><span>' + t('sj_edit') + '<span class="num">' + (sjNum(c.price) || 0) + '$</span>)</span></button><div class="note" style="text-align:center">' + t('sj_edit_note') + '</div>';
+}
+
+// ── 送る前の確認（今の支払い画面の代わり）。払い方は選ばせない。無料のデモだけ切りかえ ──
+function sjVals(c) {
+  var rate = c.rate == null ? shopRateOf(c.shop) : c.rate, p = sjNum(c.price), g = sjRound(priceOf(c.job));
+  if (c.free) return { pay: 'free', amount: 0, list: 0, rate: null };
+  if (c.who === 'ref') return { pay: 'shopref', amount: sjRound(p * (100 - rate) / 100), list: p, rate: rate };
+  return { pay: 'shop', amount: p, list: g >= p ? g : p, rate: rate };   // list ≧ 金額 にして請求を止めない（目安との差は管理グループに出る）
+}
+function sjCanSend(c) { if (c.free) return true; var v = sjVals(c); return v.amount > 0 && sjNum(c.price) <= 2000; }
+function sjConfirmHtml(c) {
+  var v = sjVals(c), guide = sjGuide(c.job, c.who, c.rate), svc = c.job.menu.filter(function (k) { return !(c.svc[k] && c.svc[k].skip); }).map(menuLabel).join(' + ');
+  var car = [c.job.car, c.job.plate].filter(Boolean).join(' / ');
+  var h = '<div class="card"><div class="band">' + t('sj_preview') + '</div><div class="body"><div class="tgp">' +
+    '<div class="m"><span class="bot">SAMURAI MOTORS Booking</span><span>' + t('sj_tg_end') + '</span>' + (car || svc ? '<span>🚗 ' + esc(car) + (car && svc ? ' · ' : '') + esc(svc) + '</span>' : '') + '<span>' + t('sj_tg_after') + '</span></div>' +
+    (c.free ? '' : '<div class="m"><span>' + t('sj_tg_req') + '</span><span>' + t('sj_tg_due') + ' <b class="num" id="sjDue">' + v.amount + '$</b></span><span>' + t('sj_tg_scan') + '</span></div>') +
+    '</div></div></div>';
+  if (c.free) {
+    h += '<div class="strip ok"><div class="grow">🎁 ' + t('pay_free') + '</div><button type="button" id="sjFree">' + t('sj_free_btn') + '</button></div>';
+  } else {
+    h += '<div class="card"><div class="band">' + t(c.who === 'ref' ? 'sj_pay_ref' : 'sj_pay_shop') + '<span class="r" style="font-weight:500">' + t('sj_amt_s') + '</span></div><div class="body">' + sjPriceHtml(c, guide, c.who) +
+      (c.who === 'ref' ? '<div class="note" id="sjSplit">' + (v.list > 0 ? esc(t('amt_split', { list: v.list, amt: v.amount, rate: v.rate })) : '') + '</div>' : '') + '</div></div>';
+    if (!(sjNum(c.price) > 0)) h += '<div class="note">' + t('sj_price_need') + '</div>';
+    if (c.askOff) h += '<div class="askoff"><div>' + (guide > 0 ? t('sj_off_q', { v: sjNum(c.price), g: guide }) : t('sj_off_q0', { v: sjNum(c.price) })) + '</div><div class="row2"><button type="button" class="btn sm green" id="sjOffYes">' + t('sj_off_yes') + '</button><button type="button" class="btn sm ghost" id="sjOffNo">' + t('sj_fix') + '</button></div></div>';
+    h += '<div class="row2" style="align-items:center"><div class="note">' + t('sj_free_q') + '</div><button type="button" class="btn sm ghost" id="sjFree">' + t('sj_free_btn') + '</button></div>';
+  }
+  return h;
+}
+var SJ_SEND_WAIT_MS = 12000;   // 「送る」の保存を待つ上限
+function sjSend(c, btn) {
+  if (!sjCanSend(c)) { btn.disabled = false; return; }
+  var guide = sjGuide(c.job, c.who, c.rate);
+  if (c.sending) return;
+  // 打ち間違い防止: 目安が無い（BODY など）時は毎回、目安がある時は外れた時だけ、送る前に1回聞く
+  if (!c.free && (sjOff(sjNum(c.price), guide) || !(guide > 0)) && !c.offOk) { c.askOff = true; saveDraft(); renderJob(); sjShowAskOff(); return; }
+  c.sending = true;
+  var v = sjVals(c);
+  c.pay = v.pay; c.amount = v.amount; c.list = v.list; c.rate = v.rate; c.src = 'shop';
+  // 保存の失敗と、保存後の画面の描画エラーを分ける（前は描画のエラーも「⚠ IndexedDB」になっていた・2026-11-09）
+  // 保存が返ってこない時（端末の保管庫が固まる等）に「送る」が押せないまま残らないよう、待つ時間に上限をつける（2026-12-01）。
+  //   終了の client_id（c.endCid）は同じなので、もう一度「送る」を押しても二重にはならない
+  var settled = false;
+  var guard = setTimeout(function () {
+    if (settled || c.step === 'done') return;
+    c.sending = false; c.askOff = false; if (S.cur === c && S.view === 'job') renderJob(); idbFail();
+  }, SJ_SEND_WAIT_MS);
+  queueEnd(c).then(function () {
+    settled = true; clearTimeout(guard);
+    S.done[c.job.id] = { pay: c.pay, amountDone: c.amount, menuDone: Object.keys(c.svc).filter(function (k) { return !c.svc[k].skip; }), test: !!c.test };
+    Outbox.kvSet('done:' + ppDate(0), S.done).catch(function () {});
+    c.sending = false;
+    c.step = 'done'; Outbox.kvDel('draft').catch(function () {}); renderJob(); window.scrollTo(0, 0);
+  }, function () {
+    settled = true; clearTimeout(guard);
+    // 保存できなかった: 画面を描き直して「正しい・送る」が点線（押せない）のまま残らないようにする。
+    //   offOk は残すので、もう一度「送る」を押せば確認なしで保存をやり直す
+    c.sending = false; c.askOff = false; renderJob(); idbFail();
+  });
+}
+
+// 小さい画面だと「この金額でいい？」が下のボタンの裏に隠れて、送るを押しても何も起きないように見える（2026-10-29）→ 見える所まで動かす
+function sjShowAskOff() {
+  var q = document.querySelector('.askoff'); if (!q) return;
+  try { q.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { q.scrollIntoView(); }
+}
+
+// ── 完了: 同じお店でもう1台 ──
+function sjDoneHtml(c) {
+  return '<div class="card"><div class="body"><div style="font-weight:700;text-align:center">' + esc(t('sj_sent', { shop: c.shopName })) + '</div>' +
+    '<button type="button" class="btn gold" id="sjAgain">' + t('sj_again', { shop: esc(c.shopName) }) + '</button>' +
+    '<button type="button" class="btn sm ghost" id="sjHome">' + t('sj_home') + '</button></div></div>';
+}
+function bindSjJob(c) {
+  var guide = sjGuide(c.job, c.who, c.rate);
+  if (c.step === 'confirm' || (c.step === 'work' && c.editPrice)) {
+    bindSjPrice(c, guide, c.who, function () {
+      c.askOff = false; c.offOk = false; saveDraft();
+      var v = sjVals(c), due = $('sjDue'); if (due) due.textContent = v.amount + '$';
+      var sp = $('sjSplit'); if (sp) sp.textContent = v.list > 0 ? t('amt_split', { list: v.list, amt: v.amount, rate: v.rate }) : '';
+      renderBar();
+    });
+  }
+  var ed = $('sjEdit'); if (ed) ed.onclick = function () { c.editPrice = true; saveDraft(); renderJob(); };
+  var fr = $('sjFree'); if (fr) fr.onclick = function () { c.free = !c.free; c.askOff = false; saveDraft(); renderJob(); };
+  var oy = $('sjOffYes'); if (oy) oy.onclick = function () { oy.disabled = true; c.offOk = true; c.askOff = false; var nb = $('next'); if (nb) { nb.disabled = true; sjSend(c, nb); } };
+  var on = $('sjOffNo'); if (on) on.onclick = function () { c.askOff = false; renderJob(); var pz = $('pz'); if (pz) pz.focus(); };
+  var ag = $('sjAgain'); if (ag) ag.onclick = function () {
+    S.sj = { shop: c.shop, shopName: c.shopName, newShop: c.newShop, who: c.who, car: '', plate: '', size: c.job.size, menu: c.job.menu.slice(), price: c.price, priceAuto: sjNum(c.price) === sjGuide(c.job, c.who, c.rate), repaint: '', vinImg: null, again: true };
+    S.cur = null; Outbox.kvDel('draft'); S.view = 'shopjob'; render(); window.scrollTo(0, 0);
+  };
+  var hm = $('sjHome'); if (hm) hm.onclick = function () { S.cur = null; Outbox.kvDel('draft'); S.view = 'home'; S.tab = 'today'; render(); };
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  描画の入口
+// ═══════════════════════════════════════════════════════════════
+function render() {
+  if (S.view === 'job' && !S.cur) S.view = 'home';   // 念のため（2026-10-27）
+  document.body.setAttribute('data-lang', LANG);
+  document.body.classList.toggle('test', TEST);
+  if (timerId && S.view !== 'job') { clearInterval(timerId); timerId = null; }
+  var inFlow = S.view === 'job' || S.view === 'new' || S.view === 'shoppick' || S.view === 'shopnew' || S.view === 'shopjob';
+  $('bar').hidden = !inFlow; $('main').className = inFlow ? 'flow' : 'tabbed';
+  $('tabs').hidden = inFlow;
+  $('tabTodayL').textContent = t('tab_work'); $('tabAttL').textContent = t('tab_att'); $('tabExpL').textContent = t('tab_expense'); $('tabStockL').textContent = t('tab_stock');
+  $('tabs').className = 'tabs four';   // 作業・出退勤・経費・在庫（2026-12-09）。営業は右上のボタンから
+  if (S.scout && (inFlow || !scoutAvailable())) S.scout = false;
+  document.querySelectorAll('.tab').forEach(function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-tab') === S.tab)); });
+  var inScout = !!S.scout;
+  $('scoutWrap').hidden = !inScout; $('head').hidden = inScout; $('main').hidden = inScout;
+  var inOsj = !inFlow && !inScout && S.tab === 'att' && !!S.osj && canPunch();
+  if (!inOsj) S.osj = false;
+  $('osjWrap').hidden = !inOsj; if (inOsj) $('head').hidden = true;
+  if (inOsj) ensureOsjFrame();
+  if (inScout) { ensureScoutFrame(); return; }
+  renderHead();
+  if (S.view === 'job' && S.cur) renderJob();
+  else if (S.view === 'new') renderNew();
+  else if (S.view === 'shoppick') renderShopPick();
+  else if (S.view === 'shopnew') renderShopNew();
+  else if (S.view === 'shopjob' && S.sj) renderShopJob();
+  else { S.view = 'home'; if (S.tab === 'expense') renderExpense(); else if (S.tab === 'stock') renderStock(); else if (S.tab === 'att') renderAtt(); else renderHome(); }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  起動: 端末の保存分ですぐ描画 → 裏で最新を取得
+// ═══════════════════════════════════════════════════════════════
+function boot() {
+  var today = ppDate(0);
+  Promise.all([Outbox.kvGet('menu'), Outbox.kvGet('today'), Outbox.kvGet('done:' + today), Outbox.kvGet('draft'), Outbox.kvGet('local'),
+               Outbox.kvGet('att:' + today), Outbox.kvGet('me'), Outbox.kvGet('exp_hist'), Outbox.kvGet('shops'), Outbox.kvGet('shop_freq'),
+               Outbox.kvGet('residences'), Outbox.kvGet('plates')])
+    .then(function (r) {
+      if (Array.isArray(r[11])) S.plates = r[11];
+      if (Array.isArray(r[8]) && r[8].length) S.shops = r[8];
+      if (Array.isArray(r[10])) S.residences = r[10];
+      if (r[9] && typeof r[9] === 'object') S.shopFreq = r[9];
+      if (r[7]) S.expHist = r[7];
+      if (r[5]) S.att = r[5];
+      if (r[6] && r[6].chatId === ME.chatId) { ME.staff = r[6].staff; ME.keyOk = r[6].keyOk; ME.state = r[6].state || ME.state; }
+      if (r[0]) applyMenu(r[0]);
+      if (r[1] && r[1].res) { applyToday(r[1].res); S.load = 'cached'; }
+      S.done = r[2] || {};
+      S.local = (r[4] || []).filter(function (l) { return l.date >= ppDate(-1); });
+      if (r[3] && r[3].job) {
+        S.cur = r[3];
+        S.cur.sending = false;   // 「送る」の途中の印は持ち越さない（残ると開き直しても「送る」が効かない・2026-12-01 LEXUS RX350 の終了が届かなかった件）
+        if (S.cur.pay === 'cash') S.cur.pay = '';   // 旧い下書きの現金（2026-10-25 で廃止）は選び直してもらう
+        if (S.cur.step !== 'done') { S.view = 'job'; setTimeout(function () { toast('↺ ' + t('draft_restored'), 'ok'); }, 300); }
+        else S.cur = null;
+      }
+    })
+    .catch(function () {})
+    .then(function () {
+      render();
+      Outbox.start({ url: GAS_URL, appVersion: APP_VERSION, onChange: function (cnt, list) {
+        S.ob = cnt; S.obList = list || [];
+        S.expSent = {}; (list || []).forEach(function (r) { if (r.kind === 'expense_submit' && r.status === 'sent') S.expSent[r.client_id] = true; });
+        var histChanged = false;
+        S.expHist.forEach(function (h) { if (!h.sent && S.expSent[h.cid]) { h.sent = true; histChanged = true; } });
+        if (histChanged) Outbox.kvSet('exp_hist', S.expHist);
+        // 入力中は描き直さない（文字入力が途切れるため）
+        var typing = document.activeElement && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
+        if (S.view === 'home' && !typing && !S.scout) { if (S.tab === 'expense') renderExpense(); else if (S.tab === 'stock') renderStock(); else if (S.tab === 'att') renderAtt(); else renderHome(); }
+        // 完了画面の「未送信 N 件」も送れたら消す（入力欄のない画面なので描き直してよい・2026-10-29）
+        else if (S.view === 'job' && S.cur && S.cur.step === 'done') renderJob();
+        updSendBn();
+        renderHead();
+      } });
+      loadData(false);
+    });
+}
+
+// 作業中でない時は新しい版へ自動で切り替える（2026-11-01 Daisuke「直して」。現場で古い版のまま開き、Picasso の選択が出なかったため）
+// 条件: TOP の作業タブ・作業の途中でない・入力中でない・送信中でない。そろわない時は今までどおり青い帯で案内し、TOP に戻った時に切り替える
+function appIdle() {
+  var typing = document.activeElement && /^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement.tagName);
+  return S.view === 'home' && S.tab === 'today' && (!S.cur || S.cur.step === 'done') && !S.sj && !typing && !(S.ob && S.ob.sending);
+}
+function maybeAutoUpdate() {
+  if (S.waitingSW && appIdle()) { try { S.waitingSW.postMessage('skipWaiting'); } catch (e) {} }
+}
+var swReg = null;
+
+// 画面の端末保存（Service Worker）と新しい版の案内
+if ('serviceWorker' in navigator) {
+  var reloading = false;
+  var hadController = !!navigator.serviceWorker.controller;   // 初回の有効化では再読み込みしない
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (reloading || !hadController) { hadController = true; return; }
+    reloading = true; location.reload();
+  });
+  navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' }).then(function (reg) {
+    function watch(w) {
+      if (!w) return;
+      w.addEventListener('statechange', function () {
+        if (w.state === 'installed' && navigator.serviceWorker.controller) { S.waitingSW = w; render(); maybeAutoUpdate(); }
+      });
+    }
+    swReg = reg;
+    if (reg.waiting && navigator.serviceWorker.controller) { S.waitingSW = reg.waiting; setTimeout(maybeAutoUpdate, 1500); }
+    reg.addEventListener('updatefound', function () { watch(reg.installing); });
+    reg.update().catch(function () {});
+  }).catch(function () {});
+  // 開きっぱなしでも新しい版に気づく: 画面に戻った時と、開いている間 10 分ごとに確かめる（2026-11-01）
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') return;
+    if (swReg) swReg.update().catch(function () {});
+    maybeAutoUpdate();
+  });
+  setInterval(function () { if (swReg && document.visibilityState === 'visible') swReg.update().catch(function () {}); }, 10 * 60 * 1000);
+}
+
+document.querySelectorAll('.tab').forEach(function (b) { b.onclick = function () { S.tab = b.getAttribute('data-tab'); S.view = 'home'; S.osj = false; S.scout = false; render(); window.scrollTo(0, 0); }; });
+$('osjBack').onclick = function () { S.osj = false; render(); };
+$('scoutBack').onclick = function () { S.scout = false; render(); };
+// おそうじの画面で1か所終わるたびに、当番のカードを新しくする（同じ置き場なので storage の知らせが届く）
+window.addEventListener('storage', function (e) { if (e.key === 'sm-clean-now' && S.view === 'home' && S.tab === 'att' && !S.osj) renderAtt(); });
+setInterval(function () { var c = $('clock'); if (c) c.textContent = hhmm(ppNow()); }, 15000);
+boot();
+</script>
+</body>
+</html>
