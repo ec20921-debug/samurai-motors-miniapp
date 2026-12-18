@@ -88,6 +88,8 @@ html,body{margin:0;height:100%;background:#0f1115;color:#f3f0e6;font-family:syst
   function skin(html) {
     try {
       if (/[?&]skin=0(&|$)/.test(location.search)) return html;
+      // 飾りの文字（Google Fonts）は後から当てる。届くのを待って画面が真っ黒のままになるのを防ぐ
+      html = html.replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com\//g, '<link rel="stylesheet" media="print" onload="this.onload=null;this.media=\'all\'" href="https://fonts.googleapis.com/');
       var i = html.indexOf('</style>');
       if (i >= 0) return html.slice(0, i + 8) + '<style id="sm-skin">' + SKIN + '</style>' + html.slice(i + 8);
     } catch (e) {}
