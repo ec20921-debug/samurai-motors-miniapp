@@ -25,7 +25,7 @@
   var KEEP_SENT_MS = 7 * 24 * 3600 * 1000;
   var KEEPALIVE_MAX = 60000;    // これより小さい本文（バイト数）は keepalive で送る（ブラウザの上限は合計 64KB）
   var DEP_TRIES = 3;            // 写真がこの回数送れなければ、開始・終了はその写真を待たない（[H1] 売上・請求を写真で止めない）
-  var JOB_KINDS = { job_start: 1, job_end: 1, job_photo: 1, job_start_notice: 1 };   // 作業にひも付く記録（取り消しで捨てる対象）
+  var JOB_KINDS = { job_start: 1, job_end: 1, job_photo: 1, job_start_notice: 1, job_pause: 1 };   // 作業にひも付く記録（取り消しで捨てる対象）
   var CANCEL_WAIT_MS = 95000;   // 取り消しが送信ループの終わりを待つ上限（1件の送信の上限 TIMEOUT_MS より少し長く）
 
   // 2026-11-09 現場の「⚠ IndexedDB」（Run Kosal・お店の仕事の「正しい・送る」で保存できない）:
@@ -301,9 +301,15 @@
         }
         return null;
       }
+      // 中断・再開の知らせ（job_pause）は大事な記録ではない。送れない時は「要確認」に出さず、黙ってあきらめる（2026-12-18）
+      function settleReview(r) {
+        if (r.kind !== 'job_pause') { r.status = 'review'; return; }
+        r.status = 'sent'; r.sent_at = new Date().toISOString(); r.server = { jobId: '', status: 'skipped', warning: r.last_error || '', file_id: '' };
+        markSent(r);
+      }
       list.forEach(function (r) {
         var b = r.status === 'local' && blockedBy(r);
-        if (b && b.status === 'review') { r.status = 'review'; r.last_error = 'waiting: ' + b.kind; put(r); }
+        if (b && b.status === 'review') { r.last_error = 'waiting: ' + b.kind; settleReview(r); put(r); }
       });
 
       // [H1] 待つのをやめた写真（wait_off）も、開始・終了を送る直前にもう一度だけ先に試す（再送待ちの時間を待たない）。
@@ -349,8 +355,8 @@
               var p = Object.assign({}, rec.payload); delete p.beforePhotos; delete p.afterPhotos; delete p.photoBase64; rec.payload = p;
               if (rec.kind === 'job_start') sentStart[rec.job_client_id] = true;
             } else if (res && res.retryable === false) {
-              rec.status = 'review';
               rec.last_error = (res.error || res.message || 'rejected');
+              settleReview(rec);
             } else {
               var se = new Error((res && (res.error || res.message)) || 'no echo'); se.server = true;
               throw se;
@@ -369,7 +375,7 @@
             // 圏外・タイムアウト（サーバーの応答なし）は回数に数えない＝電波が戻るまで待ち続ける
             if (err && err.server) rec.fails = (rec.fails || 0) + 1;
             if ((rec.fails || 0) >= MAX_TRIES) {
-              rec.status = 'review';
+              settleReview(rec);
             } else {
               rec.status = 'local';
               rec.next_at = Date.now() + BACKOFF_MS[Math.min(rec.attempts - 1, BACKOFF_MS.length - 1)];
