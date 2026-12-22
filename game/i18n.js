@@ -13,7 +13,7 @@ const TXT = {
     sedan: 'Sedan', suv: 'SUV', job: 'ការកក់ {a} / {b}', new_t: 'មានការកក់ថ្មី', new_s: 'ភ្ញៀវ {car} · {menu}',
     late: 'មកដល់យឺតជាងម៉ោងណាត់ {n} វិនាទី', early: 'មកដល់មុនម៉ោងណាត់ {n} វិនាទី', hits: 'បុក {n} ដង', nohit: 'មិនបានបុកអ្វីសោះ', star: 'ផ្កាយ {n}',
     next: 'ការកក់បន្ទាប់', see: 'មើលលទ្ធផលថ្ងៃនេះ', hit_t: 'បុកហើយ!', hit_s: 'ការបើកបរដោយសុវត្ថិភាពក៏មានពិន្ទុដែរ', drift_t: 'ដ្រីហ្វ {n}', drift_s: 'បានបញ្ចូលថាមពលបង្កើនល្បឿន', stop: 'ឈប់នៅក្នុងពន្លឺ',
-    r_t: 'ការងារថ្ងៃនេះចប់ហើយ', r_sales: 'ចំណូល', r_star: 'ផ្កាយជាមធ្យម', r_hits: 'ចំនួនដងបុក', r_score: 'ពិន្ទុ', again: 'លេងម្ដងទៀត', best_new: 'ពិន្ទុខ្ពស់បំផុតថ្មី!', best: 'ពិន្ទុខ្ពស់បំផុត {n}',
+    r_t: 'ការងារថ្ងៃនេះចប់ហើយ', day: 'ថ្ងៃទី{n}', next_day: 'ទៅថ្ងៃបន្ទាប់', combo: 'ដ្រីហ្វជាប់គ្នា x{n}', rain: 'ល្ងាចភ្លៀង', night: 'ពេលយប់', dusk: 'ពេលព្រលប់', r_sales: 'ចំណូល', r_star: 'ផ្កាយជាមធ្យម', r_hits: 'ចំនួនដងបុក', r_score: 'ពិន្ទុ', best_new: 'ពិន្ទុខ្ពស់បំផុតថ្មី!', best: 'ពិន្ទុខ្ពស់បំផុត {n}',
     rank4: 'សាមូរ៉ៃ', rank3: 'គ្រូ', rank2: 'ជាងជំនាញ', rank1: 'កូនជាង',
     ld0: 'កំពុងផ្ទុក', ld1: 'កំពុងបើកភ្លើងក្នុងទីក្រុង', ld2: 'កំពុងសាងសង់អគារ', ld3: 'កំពុងរៀបចំ Samurai Bike', ld4: 'កំពុងរៀបចំផ្លូវ', ld5: 'កំពុងបាញ់ទឹកលើផ្លូវ', fail: 'ឧបករណ៍នេះមិនអាចបង្ហាញហ្គេម 3D បានទេ។ សូមបើកក្នុង Chrome ឬ Edge លើកុំព្យូទ័រ។',
   },
@@ -29,7 +29,7 @@ const TXT = {
     sedan: 'Sedan', suv: 'SUV', job: 'Booking {a} / {b}', new_t: 'New booking', new_s: '{car} customer · {menu}',
     late: 'Arrived {n} s late', early: 'Arrived {n} s early', hits: 'Bumps: {n}', nohit: 'No bumps on the way', star: '{n} stars',
     next: 'Next booking', see: 'See today’s result', hit_t: 'Bump!', hit_s: 'Safe driving counts too', drift_t: 'Drift {n}', drift_s: 'Boost charged', stop: 'Stop inside the light',
-    r_t: 'That’s all for today', r_sales: 'Sales', r_star: 'Average stars', r_hits: 'Bumps', r_score: 'Score', again: 'Play again', best_new: 'New personal best', best: 'Personal best {n}',
+    r_t: 'That’s all for today', day: 'Day {n}', next_day: 'Next day', combo: 'Drift combo x{n}', rain: 'Rainy evening', night: 'Night', dusk: 'Dusk', r_sales: 'Sales', r_star: 'Average stars', r_hits: 'Bumps', r_score: 'Score', best_new: 'New personal best', best: 'Personal best {n}',
     rank4: 'Samurai', rank3: 'Master', rank2: 'Skilled', rank1: 'Apprentice',
     ld0: 'Loading', ld1: 'Turning on the city lights', ld2: 'Putting up buildings', ld3: 'Getting the Samurai Bike ready', ld4: 'Setting up the streets', ld5: 'Wetting the road', fail: 'This device could not show 3D. Please open it in Chrome or Edge on a computer.',
   },
@@ -38,14 +38,14 @@ const TXT = {
     go: '走り出す', k_move: '走る・曲がる', k_arrow: '矢印', k_space: 'スペース', k_drift: 'ドリフト', k_boost: 'ブースト', k_cam: 'カメラ / 道に戻る',
     snd_off: '音を消す', snd_on: '音を出す', lang: '言語', cv: 'ゲーム画面', map: '地図', left: '左', right: '右',
     today: '今日の売上', boost_note: 'ブースト（ドリフトでたまる）',
-    p_go: '進む', p_stop: '止まる', p_drift: 'すべる', p_boost: '加速',
+    p_go: '進む', p_stop: '止まる', p_drift: 'ドリフト', p_boost: '加速',
     w_view: '上から見る / 横から見る', w_left: '左へ回る', w_right: '右へ回る', w_pct: '仕上がり',
     w_lamp: '左右のライトをこすって黄ばみを落とす', w_body: '車をなぞって、ほこりを拭き取る', w_glass: '前の窓と左右の窓をなぞって、油膜を落とす', w_done: '仕上がりました',
     d_wash: '車体とガラスのほこりを拭き取る', d_glass: '前まわりの窓3面の油膜を落とす', d_light: 'ヘッドライトの黄ばみを磨く', d_set: '人気のセット。車体と窓をまとめて',
     sedan: 'セダン', suv: 'SUV', job: '予約 {a} / {b}', new_t: '予約が入りました', new_s: '{car}のお客さま・{menu}',
     late: '約束より {n}秒 遅れて到着', early: '約束の {n}秒 前に到着', hits: 'ぶつけた回数 {n}', nohit: '一度もぶつけずに到着', star: '星{n}つ',
     next: '次の予約へ', see: '今日の結果を見る', hit_t: 'ぶつかりました', hit_s: '安全運転も評価のうち', drift_t: 'ドリフト {n}', drift_s: 'ブーストがたまりました', stop: '光の柱の中で止まる',
-    r_t: '今日の仕事はここまで', r_sales: '売上', r_star: '星の平均', r_hits: 'ぶつけた回数', r_score: 'スコア', again: 'もう一度走る', best_new: '自己ベスト更新', best: '自己ベスト {n}',
+    r_t: '今日の仕事はここまで', day: '{n}日目', next_day: '次の日へ', combo: 'ドリフトコンボ x{n}', rain: '雨の夕方', night: '夜', dusk: '夕暮れ', r_sales: '売上', r_star: '星の平均', r_hits: 'ぶつけた回数', r_score: 'スコア', best_new: '自己ベスト更新', best: '自己ベスト {n}',
     rank4: '侍', rank3: '師範', rank2: '一人前', rank1: '見習い',
     ld0: '読み込んでいます', ld1: '街の明かりをつけています', ld2: '建物を建てています', ld3: 'サムライバイクを準備しています', ld4: '小物を置いています', ld5: '路面をぬらしています', fail: 'この端末では3Dを表示できませんでした。PC の Chrome か Edge で開いてください。',
   },
@@ -54,7 +54,7 @@ const TXT = {
 let LANG = (() => {
   let s = null; try { s = localStorage.getItem('shine_lang'); } catch (e) { }
   const q = new URLSearchParams(location.search).get('lang'), n = (navigator.language || '').slice(0, 2);
-  return [q, s, n].find(v => v && Object.hasOwn(TXT, v)) || 'en';
+  return [q, s, n].find(v => v && Object.keys(TXT).includes(v)) || 'en';
 })();
 const T = (k, v) => TXT[LANG][k].replace(/\{(\w+)\}/g, (m, p) => v && p in v ? v[p] : m);
 function applyLang() {

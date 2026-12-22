@@ -26,18 +26,26 @@ function facade(kind) {
   return mat({ map: a, emissiveMap: e, emissive: 0xffffff, emissiveIntensity: .85, vertexColors: true, roughness: kind === 'tower' ? .25 : .85, metalness: kind === 'tower' ? .35 : 0 });
 }
 function storeTex() { // 1階の店先 8種
-  const n = 8, w = 256, h = 256, s0 = seed, draw = em => x => {
-    seed = s0; for (let i = 0; i < n; i++) {
-      const X = i * w; x.fillStyle = em ? '#000' : '#8f887e'; x.fillRect(X, 0, w, h);
-      if (i === 3 || i === 6) { x.fillStyle = em ? '#000' : i === 3 ? '#5f6b70' : '#6b4b3a'; x.fillRect(X + 14, 26, w - 28, h - 26); if (!em) for (let y = 30; y < h; y += 9) { x.fillStyle = 'rgba(0,0,0,.28)'; x.fillRect(X + 14, y, w - 28, 3); } continue; }
-      const c = ['#ffd694', '#fff0d2', '#ffc06a', 0, '#d6ecff', '#ffb98a', 0, '#fff4dc'][i], g = x.createLinearGradient(0, 26, 0, h); g.addColorStop(0, c); g.addColorStop(1, em ? '#4a2c12' : '#7a5a3a'); x.fillStyle = g; x.fillRect(X + 14, 26, w - 28, h - 34);
-      for (let k = 0; k < 26; k++) { x.fillStyle = `hsla(${rnd(360)},45%,${rnd(20, 55)}%,.8)`; const r = Math.floor(rnd(4)); x.fillRect(X + 22 + rnd(w - 60), 62 + r * 40, rnd(8, 22), 24); }
-      x.fillStyle = em ? 'rgba(0,0,0,.75)' : '#2b2320'; for (let r = 0; r < 4; r++) x.fillRect(X + 18, 88 + r * 40, w - 36, 4);
-      x.fillStyle = em ? '#000' : '#26221f'; for (const a of [14, 88, 164, 236]) x.fillRect(X + a, 26, 6, h); if (rnd() < .7) { x.fillStyle = '#140f0e'; const px = X + rnd(60, 180); x.fillRect(px, 130, 30, 110); x.beginPath(); x.arc(px + 15, 118, 14, 0, 7); x.fill(); }
+  const n = 8, w = 512, h = 512, s0 = seed, draw = em => x => {
+    seed = s0; const D = c => em ? '#000' : c;
+    for (let i = 0; i < n; i++) {
+      const X = i * w; x.fillStyle = D('#8f887e'); x.fillRect(X, 0, w, h);
+      if (i === 3 || i === 6) { const g = x.createLinearGradient(X, 0, X + w, 0); g.addColorStop(0, D(i === 3 ? '#4c575c' : '#553a2d')); g.addColorStop(.5, D(i === 3 ? '#748288' : '#7d5946')); g.addColorStop(1, D(i === 3 ? '#4f5a5f' : '#583d30')); x.fillStyle = g; x.fillRect(X + 24, 46, w - 48, h - 46); if (!em) { for (let y = 50; y < h; y += 15) { x.fillStyle = 'rgba(0,0,0,.34)'; x.fillRect(X + 24, y, w - 48, 4); x.fillStyle = 'rgba(255,255,255,.12)'; x.fillRect(X + 24, y + 5, w - 48, 2); } x.fillStyle = '#222'; x.fillRect(X + w / 2 - 30, h - 46, 60, 12); } continue; }
+      const c = ['#ffce8a', '#fff0d6', '#ffb95e', 0, '#dcecff', '#ffc394', 0, '#fff3da'][i], b = ['#7c4f28', '#8c8374', '#6d4320', 0, '#71808f', '#80503a', 0, '#8b7a5c'][i], g = x.createLinearGradient(0, 46, 0, h); g.addColorStop(0, c); g.addColorStop(.75, b); g.addColorStop(1, em ? '#1c120a' : '#4b382a'); x.save(); x.beginPath(); x.rect(X + 24, 46, w - 48, h - 58); x.clip(); x.fillStyle = g; x.fillRect(X, 0, w, h);
+      for (let r = 0; r < 4; r++) { // 棚と商品（びん・箱・丸い物を列でそろえる）
+        const y = 190 + r * 62; let a = X + 40; x.fillStyle = 'rgba(0,0,0,.16)'; x.fillRect(X + 32, y - 50, w - 64, 50);
+        while (a < X + w - 60) { const k = Math.floor(rnd(4)), nn = Math.floor(rnd(3, 7)), hue = pick([8, 28, 44, 95, 150, 205, 350]), sat = rnd(25, 60), li = rnd(30, 62), bw = rnd(11, 20), bh = rnd(24, 42); for (let q = 0; q < nn && a < X + w - 56; q++) { x.fillStyle = `hsl(${hue + rnd(-6, 6)},${sat}%,${li * (em ? .8 : 1)}%)`; if (k === 0) { x.fillRect(a, y - bh, bw - 3, bh); x.fillRect(a + bw * .25, y - bh - 8, bw * .35, 9); } else if (k === 1) { x.beginPath(); x.arc(a + bw / 2, y - bw / 2, bw / 2, 0, 7); x.fill(); } else x.fillRect(a, y - bh * .8, bw - 2, bh * .8); x.fillStyle = 'rgba(255,255,255,.28)'; x.fillRect(a + 1, y - bh * .7, 2, bh * .5); a += bw; } a += rnd(6, 22); }
+        x.fillStyle = em ? '#241508' : '#3a2a20'; x.fillRect(X + 30, y, w - 60, 6);
+      }
+      for (let k = 0; k < 3; k++) { const lx = X + 110 + k * 146; x.fillStyle = '#1b1512'; x.fillRect(lx - 1, 46, 3, 52); x.beginPath(); x.moveTo(lx - 26, 116); x.lineTo(lx + 26, 116); x.lineTo(lx + 9, 94); x.lineTo(lx - 9, 94); x.fill(); const q = x.createRadialGradient(lx, 122, 2, lx, 122, 60); q.addColorStop(0, 'rgba(255,250,230,1)'); q.addColorStop(.2, 'rgba(255,235,190,.6)'); q.addColorStop(1, 'rgba(255,220,160,0)'); x.fillStyle = q; x.fillRect(lx - 60, 62, 120, 120); }
+      if (rnd() < .75) { const px = X + rnd(120, 360), t = pick(['#2b2f3a', '#5b2f2a', '#2c4a44']); x.fillStyle = '#1a1310'; x.beginPath(); x.ellipse(px, 262, 17, 21, 0, 0, 7); x.fill(); x.fillStyle = t; x.beginPath(); x.moveTo(px - 38, 400); x.quadraticCurveTo(px - 42, 296, px - 12, 286); x.lineTo(px + 12, 286); x.quadraticCurveTo(px + 42, 296, px + 38, 400); x.fill(); }
+      x.fillStyle = em ? '#3a2412' : '#6b4a30'; x.fillRect(X + 24, 400, w - 48, h); x.fillStyle = em ? '#5a3a1e' : '#94694a'; x.fillRect(X + 24, 396, w - 48, 9); x.restore();
+      if (!em) { const r = x.createLinearGradient(X, 0, X + w, h); r.addColorStop(.2, 'rgba(255,255,255,0)'); r.addColorStop(.3, 'rgba(255,255,255,.13)'); r.addColorStop(.42, 'rgba(255,255,255,0)'); x.fillStyle = r; x.fillRect(X + 24, 46, w - 48, h - 58); }
+      x.fillStyle = D('#1f1c1b'); for (const a of [20, 172, 332, 482]) x.fillRect(X + a, 46, 9, h); x.fillRect(X + 20, 40, w - 40, 10); x.fillRect(X + 20, h - 14, w - 40, 14); if (!em) { x.fillStyle = '#c9ccd0'; x.fillRect(X + 316, 280, 6, 70); }
     }
   };
   const a = canvasTex(n * w, h, draw(false)), e = canvasTex(n * w, h, draw(true));
-  return mat({ map: a, emissiveMap: e, emissive: 0xffffff, emissiveIntensity: 1.25, roughness: .7 });
+  return mat({ map: a, emissiveMap: e, emissive: 0xffffff, emissiveIntensity: 1.0, roughness: .35 });
 }
 const SIGNS = ['CAFE', 'HOTEL', 'PHARMACY', 'NOODLE', 'MART', 'BARBER', 'PHONE', 'TAILOR', 'BAKERY', 'GYM', 'TEA', 'RICE', 'FLOWERS', 'LAUNDRY', 'BOOKS', 'KITCHEN'];
 function signTex() {
@@ -106,7 +114,14 @@ function buildCity(scene, logo, ground) {
     const f = rnd() < .5 ? Math.floor(rnd(6, 16)) : 4; building(c.clone().addScaledVector(NORM[0], 9.8), NORM[0], 19.6, 19.6, f, f > 5 ? 'tower' : 'deco', { plain: 1 });
     if (sp !== undefined) {
       const n = NORM[sp], p = c.clone().addScaledVector(n, H0 - 6); SPOTS.push({ id, n, car: p, stop: c.clone().addScaledVector(n, 32 - 4.4), yaw: Math.atan2(n.z, -n.x) });
-      const ry = Math.atan2(n.x, n.z), w = sp < 2 ? 10.6 : 9.4; B('glow', p.x, p.z).box(p, ry, 0, 3.6, -5.85, w * 1.4, .1, .1, new THREE.Color(3.4, 2.3, 1.2)); B('plain', p.x, p.z).box(p, ry, 0, 3.8, -5.6, w * 1.5, .12, 1.1, dk);
+      const ry = Math.atan2(n.x, n.z), w = sp < 2 ? 10.6 : 9.4, P0 = B('plain', p.x, p.z), hw = sp < 2 ? 11 : 9.85, L2 = (x, y, z) => V(p.x + x * Math.cos(ry) + z * Math.sin(ry), y, p.z - x * Math.sin(ry) + z * Math.cos(ry));
+      for (const a of [-1, 1]) { // 両わきの壁：木の格子・間接光・のぼり
+        P0.box(p, ry, a * (hw - .05), 1.75, 0, .06, 3.5, 11.6, C(0x2a2320)); for (let q = 0; q < 26; q++) P0.box(p, ry, a * (hw - .16), 1.8, -5.6 + q * .45, .12, 3.3, .2, C(q % 3 ? 0x8a5a38 : 0x7a4c2e)); B('glow', p.x, p.z).box(p, ry, a * (hw - .16), 3.62, 0, .1, .06, 11.6, new THREE.Color(3.2, 1.9, .8));
+        flags.push([L2(a * (hw - 1.1), .12, 5.2), ry]); for (const z of [-3.2, .2, 3.4]) { P0.box(p, ry, a * (hw - .7), .4, z, .7, .6, .7, C(0x2c2c30)); bushes.push([L2(a * (hw - .7), .85, z), .55]); }
+      }
+      P0.box(p, ry, 0, .125, 0, 6.6, .02, 3.4, C(0x1c1c20), 'Y'); for (const a of [-1, 1]) { P0.box(p, ry, 0, .14, a * 1.7, 6.7, .02, .09, C(0xd9ab5e), 'Y'); P0.box(p, ry, a * 3.3, .14, 0, .09, .02, 3.4, C(0xd9ab5e), 'Y'); }
+      for (let q = 0; q < 2; q++) for (let k = 0; k < 15; k++) { const u = k / 14, X = lerp(-hw, hw, u), Y = 5.3 - Math.sin(u * Math.PI), Z = q ? 3.6 : -3.4; B('glow', p.x, p.z).add(new THREE.IcosahedronGeometry(.065, 0), M4(...L2(X, Y, Z).toArray()), new THREE.Color(5, 3, 1.3)); if (k) { const v = (k - 1) / 14; wires.push(...L2(lerp(-hw, hw, v), 5.36 - Math.sin(v * Math.PI), Z).toArray(), ...L2(X, Y + .06, Z).toArray()); } }
+      B('glow', p.x, p.z).box(p, ry, 0, 3.6, -5.85, w * 1.4, .1, .1, new THREE.Color(3.4, 2.3, 1.2)); B('plain', p.x, p.z).box(p, ry, 0, 3.8, -5.6, w * 1.5, .12, 1.1, dk);
       for (const a of [-1, 1]) { B('plain', p.x, p.z).box(p, ry, a * w * .86, .45, -5, .9, .7, .9, C(0x7a4a34)); bushes.push([p.clone().add(V(Math.cos(ry) * a * w * .86 - Math.sin(ry) * 5, .9, -Math.sin(ry) * a * w * .86 - Math.cos(ry) * 5)), .75]); }
     }
   }
@@ -152,10 +167,16 @@ function buildCity(scene, logo, ground) {
     pts.forEach((p, k) => { B('plain', p.x, p.z).box(V(p.x, 0, p.z), 0, 0, 4.4, 0, .26, 8.8, .26, conc); B('plain', p.x, p.z).box(V(p.x, 0, p.z), zr ? 0 : Math.PI / 2, 0, 8.2, 0, 1.7, .12, .12, dk); posts.push([p.x, p.z, .3]); if (k) for (let w = 0; w < 7; w++) { const q = pts[k - 1], of = (w - 3) * .24, dr = w % 3 * .22, sag = rnd(.6, 1.5); for (let t = 0; t < 10; t++) for (const u of [t / 10, (t + 1) / 10]) wires.push(lerp(q.x, p.x, u) + (zr ? of : 0), 8.2 - dr - sag * 4 * u * (1 - u), lerp(q.z, p.z, u) + (zr ? 0 : of)); } });
   }
   const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); scene.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x08070b })));
-  const inst = (g, m, l, f, cast = true) => { const k = new THREE.InstancedMesh(g, m, l.length); l.forEach((e, i) => k.setMatrixAt(i, f(e, i))); k.castShadow = cast; k.receiveShadow = true; k.frustumCulled = false; scene.add(k); return k; };
+  const inst = (g, m, l, f, cast = true) => { const k = new THREE.InstancedMesh(g, m, l.length); l.forEach((e, i) => k.setMatrixAt(i, f(e, i))); k.castShadow = cast; k.receiveShadow = true; k.frustumCulled = false; scene.add(k); CULL.push({ k, a: l.map(e => e[0]), m: k.instanceMatrix.array.slice(), far: far(g) }); return k; };
+  function far(g) { const n = g.attributes.position.count; return n > 6000 ? 62 : n > 1500 ? 120 : 190; }
   const lg = new Geo(); lg.add(cyl(.09, 6.8, 8, .06), M4(0, 3.4, 0), C(0x3b3d44)); lg.add(cyl(.17, .5, 8), M4(0, .25, 0), C(0x3b3d44)); lg.box(ID, 0, 0, 6.8, 1.3, .08, .08, 2.7, C(0x3b3d44)); lg.box(ID, 0, 0, 6.8, 2.6, .3, .1, .8, C(0x55565c));
   inst(lg.build(), M.metal, lamps, e => M4(e[0].x, 0, e[0].z, 0, e[1])); const lh = new THREE.BoxGeometry(.24, .05, .66); lh.translate(0, 6.73, 2.6); inst(lh, new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 5.4, 2.4) }), lamps, e => M4(e[0].x, 0, e[0].z, 0, e[1]), false);
   lamps.forEach(e => posts.push([e[0].x, e[0].z, .25]));
+  // 街灯の光の筋
+  const cone = new THREE.CylinderGeometry(.16, 2.5, 6.4, 20, 1, true); cone.translate(0, 3.45, 2.6); const beams = inst(cone, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { nt: G.night, wt: G.wet }, vertexShader: 'varying float h;varying vec3 n,v;void main(){h=uv.y;vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.);n=normalMatrix*mat3(instanceMatrix)*normal;v=-p.xyz;gl_Position=projectionMatrix*p;}', fragmentShader: 'varying float h;varying vec3 n,v;uniform float nt,wt;void main(){float f=abs(dot(normalize(n+1e-5),normalize(v)));float d=smoothstep(2.,7.,length(v));gl_FragColor=vec4(vec3(1.,.62,.3)*pow(clamp(h,0.,1.),1.7)*f*f*(.17+.12*nt+.12*wt)*d,1.);}' }), lamps, e => M4(e[0].x, 0, e[0].z, 0, e[1]), false); beams.receiveShadow = false; beams.renderOrder = 4;
+  // のぼり（黒と金）
+  const fx = canvasTex(256, 768, (x, w, h) => { x.fillStyle = '#0c0a0a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#d9ab5e'; x.lineWidth = 8; x.strokeRect(8, 8, w - 16, h - 16); x.drawImage(logo, 24, 40, 208, 193); x.fillStyle = '#a8272b'; x.fillRect(8, 560, w - 16, 130); x.fillStyle = '#e0b468'; x.textAlign = 'center'; x.font = '700 60px Cinzel,serif'; 'SHINE'.split('').forEach((s, i) => x.fillText(s, w / 2, 300 + i * 56)); x.fillStyle = '#fff'; x.font = '700 30px Arial'; x.fillText('MOBILE', w / 2, 614); x.fillText('CAR CARE', w / 2, 654); });
+  const fg = new THREE.PlaneGeometry(.95, 2.85, 6, 1); { const q = fg.attributes.position; for (let i = 0; i < q.count; i++) q.setZ(i, Math.sin(q.getX(i) * 5) * .07); } fg.translate(.5, 2.0, 0); inst(fg, mat({ map: fx, side: THREE.DoubleSide, roughness: .7, emissive: 0xffffff, emissiveMap: fx, emissiveIntensity: .5 }), flags, e => M4(e[0].x, e[0].y, e[0].z, 0, e[1])); const fp = new Geo(); fp.add(cyl(.025, 3.5, 8), M4(0, 1.75, 0), C(0xc9ccd0)); fp.add(cyl(.28, .08, 14), M4(0, .04, 0), dk); inst(fp.build(), M.metal, flags, e => M4(e[0].x, e[0].y, e[0].z, 0, e[1])); flags.forEach(e => posts.push([e[0].x, e[0].z, .25]));
 
   // ヤシの木
   const tg = new Geo(), H = 7.6; tg.add(surf((u, v) => { const r = lerp(.24, .13, Math.pow(u, .5)) * (1 + .05 * Math.sin(u * 90)), a = v * 6.2832; return [Math.sin(u * 1.4) * .5 + Math.cos(a) * r, u * H, Math.sin(a) * r]; }, 0, 1, 0, 1, 24, 9, 0, [.3, 3, 0], true), null, C(0x57483c));
@@ -169,10 +190,21 @@ function buildCity(scene, logo, ground) {
   bg.add(cyl(.2, 3.8, 9, .13), M4(0, 1.9, 0), C(0x4a3c30)); if (tr.length) { inst(bg.build(), M.plain, tr, pm); tr.forEach(e => posts.push([e[0].x, e[0].z, .35])); }
   const ug = new Geo(); for (let k = 0; k < 5; k++) ug.add(new THREE.IcosahedronGeometry(.5, 1), M4(Math.sin(k * 2.4) * .35, .3 + k * .12, Math.cos(k * 2.4) * .35), C(0x35562b)); inst(ug.build(), M.plain, bushes, e => M4(e[0].x, e[0].y - .2, e[0].z, 0, 0, 0, e[1] * 1.3));
 
+  // 歩道に停めたバイクと屋台
+  const o0 = RB; RB = [6, 10]; const mg = [0x16181c, 0xb5202a, 0x2a4f9a].map(k => moto(k, 1)); RB = o0; const mp = [[], [], []], sg = [stallGeo(0xc8322a, 0xf0e8d8), stallGeo(0x1f6b8a, 0xf2d060)], sp = [[], []];
+  for (let i = 0; i <= N; i++) for (let j = 0; j < N; j++) for (const zr of [0, 1]) for (const s of [1, -1]) {
+    const at = a => zr ? V(i * S + s * 8.25, .12, j * S + a) : V(j * S + a, .12, i * S + s * 8.25), face = zr ? (s > 0 ? -Math.PI / 2 : Math.PI / 2) : (s > 0 ? Math.PI : 0), r = rnd(); if (!clear(at(32))) continue;
+    if (r < .24) { sp[pick([0, 1])].push([at(32), face]); posts.push([at(32).x, at(32).z, .95]); } else if (r < .72) { const m = Math.floor(rnd(3, 6)); for (let k = 0; k < m; k++) { const p = at(29.2 + k * .95); mp[pick([0, 1, 2])].push([p, face + rnd(-.12, .12)]); posts.push([p.x, p.z, .55]); } }
+  }
+  mg.forEach((g, i) => mp[i].length && inst(g, MATS.vc, mp[i], e => M4(e[0].x, .12, e[0].z, 0, e[1], .09))); sg.forEach((g, i) => { if (!sp[i].length) return; inst(g, mat({ vertexColors: true, roughness: .6, side: THREE.DoubleSide }), sp[i], e => M4(e[0].x, .12, e[0].z, 0, e[1])); const bl = new THREE.SphereGeometry(.07, 10, 8); bl.translate(0, 2.2, .25); inst(bl, new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 6, 2.6) }), sp[i], e => M4(e[0].x, .12, e[0].z, 0, e[1]), false); });
+
   for (const k in chunks) { const c = chunks[k], m = c.g.mesh(M[c.k], c.k !== 'glow' && c.k !== 'sign'); m.matrixAutoUpdate = false; scene.add(m); }
   // 拠点の看板
   const hq = SPOTS.find(s => s.id === '2,0'); if (hq) { const t = canvasTex(1024, 300, (x, w, h) => { x.fillStyle = '#0b0a0a'; x.fillRect(0, 0, w, h); x.drawImage(logo, 30, 14, 292, 271); x.fillStyle = '#e0b468'; x.font = '700 82px Cinzel,serif'; x.fillText('SAMURAI', 350, 135); x.fillText('MOTORS', 350, 225); x.strokeStyle = '#a8272b'; x.lineWidth = 10; x.strokeRect(5, 5, w - 10, h - 10); }); const b = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 2.8), new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(1.9, 1.9, 1.9) })); b.position.copy(hq.car).addScaledVector(hq.n, -5.7).setY(6); b.rotation.y = Math.atan2(hq.n.x, hq.n.z); scene.add(b); }
   const sl = slab.mesh(ground, false); scene.add(sl); const pg = new THREE.Mesh(new THREE.PlaneGeometry(1100, 1100).rotateX(-Math.PI / 2), ground); pg.position.set(300, 0, 160); pg.receiveShadow = true; scene.add(pg);
-  return { hide: [sl, pg], hq };
+  return { hide: [sl, pg, beams], hq };
 }
-const palms = [], trees = [], bushes = [];
+const palms = [], trees = [], bushes = [], flags = [];
+// 遠い物・後ろの物を描かない（スマホを軽くする）。細かい形ほど近くだけに出す
+const CULL = [];
+function cullInst(p, dx, dz, f) { for (const q of CULL) { let n = 0; const t = q.k.instanceMatrix.array, R = q.far * f; for (let i = 0; i < q.a.length; i++) { const x = q.a[i].x - p.x, z = q.a[i].z - p.z; if (x * x + z * z > R * R || x * dx + z * dz < -14) continue; for (let j = 0; j < 16; j++) t[n * 16 + j] = q.m[i * 16 + j]; n++; } q.k.count = n; q.k.instanceMatrix.needsUpdate = true; } }
