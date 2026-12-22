@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shine Quest | SAMURAI MOTORS</title>
+<meta name="description" content="បើក Samurai Bike កាត់ទីក្រុងពេលព្រលប់ ហើយធ្វើឱ្យឡានរបស់ភ្ញៀវភ្លឺស្អាត។ មួយថ្ងៃមានការកក់ចំនួន 5។ តើអ្នកទៅទាន់ម៉ោងណាត់ទេ?">
+<meta property="og:type" content="website"><meta property="og:url" content="https://ec20921-debug.github.io/samurai-motors-miniapp/game/">
+<meta property="og:title" content="Shine Quest | SAMURAI MOTORS"><meta property="og:description" content="បើក Samurai Bike កាត់ទីក្រុងពេលព្រលប់ ហើយធ្វើឱ្យឡានរបស់ភ្ញៀវភ្លឺស្អាត។ មួយថ្ងៃមានការកក់ចំនួន 5។ តើអ្នកទៅទាន់ម៉ោងណាត់ទេ?">
+<meta property="og:image" content="https://ec20921-debug.github.io/samurai-motors-miniapp/game/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<meta name="claude:search" content="A playable 3D driving game in the browser. The player drives the white Samurai Motors three-wheeler through a rainy dusk city inspired by Phnom Penh, stops at bookings, wipes dirt off customer cars by dragging, and earns stars. Open-city, GTA-like chase camera with a cinematic title screen. Text in Khmer, English or Japanese. Prototype.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Kantumruy+Pro:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f7f1ea;--gold:#e3b768;--red:#b3262c;--bg:#140e14;--pan:rgba(18,12,18,.82);--l:max(24px,env(safe-area-inset-left));--r:max(24px,env(safe-area-inset-right));--b:max(22px,env(safe-area-inset-bottom));--t:max(20px,env(safe-area-inset-top))}
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:500 16px/1.5 "Zen Kaku Gothic New","Kantumruy Pro","Khmer OS","Hiragino Sans","Yu Gothic UI",sans-serif;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+button{font:900 17px/1 inherit;font-family:inherit;color:var(--ink);background:var(--pan);border:0;min-height:48px;padding:0 20px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.main{background:var(--red);font-size:20px;min-height:58px;padding:0 34px}.main:hover{background:#cc3036}
+.lay{position:fixed;inset:0;pointer-events:none}.lay button{pointer-events:auto}
+#load{position:fixed;inset:0;display:grid;place-content:center;gap:14px;background:var(--bg);z-index:9;text-align:center;padding:24px}
+#load h2{font:700 34px/1.1 Cinzel,serif;color:var(--gold)}#load i{display:block;height:4px;background:#3a2a34}#ldb{display:block;height:4px;width:0;background:var(--red)}
+#title{padding:var(--t) var(--r) calc(13vh + 14px) var(--l);display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:14px;background:linear-gradient(75deg,rgba(14,8,16,.78),rgba(14,8,16,.25) 42%,transparent 60%)}
+#logo{width:clamp(120px,17vh,190px);height:auto}
+h1{font:700 clamp(40px,7.4vw,92px)/.95 Cinzel,"Times New Roman",serif;text-shadow:0 3px 24px rgba(0,0,0,.5)}
+#title p{max-width:30em;font-size:17px;text-shadow:0 1px 8px #000}
+#keys{position:absolute;right:var(--r);bottom:calc(13vh + 18px);display:grid;grid-template-columns:auto auto;gap:5px 14px;font-size:14px;text-shadow:0 1px 6px #000}#keys b{text-align:right;font-weight:900}
+.touch #keys{display:none}
+#mu{position:fixed;right:var(--r);top:var(--t);z-index:5;font-size:14px;font-weight:700;min-height:44px;padding:0 14px}
+#job{position:absolute;left:var(--l);top:var(--t);background:var(--pan);padding:12px 18px 13px;width:min(330px,calc(100vw - 170px))}
+#job.in{animation:in .5s cubic-bezier(.2,.9,.3,1)}@keyframes in{from{transform:translateX(-110%)}}
+#jn{font-size:13px;opacity:.8}#js{font-size:19px;font-weight:900;line-height:1.25}#jd{font-size:14px;opacity:.9}#jp{position:absolute;right:16px;top:9px;font-size:22px;font-weight:900;color:var(--gold)}#js{padding-right:0}
+#clock{position:absolute;top:var(--t);left:50%;transform:translateX(-50%);text-align:center;text-shadow:0 2px 10px #000}
+#tm{font-size:44px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}#tm.soon{color:#ffc24b}#tm.late{color:#ff6a5e}#ds{font-size:16px;font-weight:700}
+#map{position:absolute;left:var(--l);bottom:var(--b);width:clamp(128px,23vh,200px);height:auto;border-radius:50%;box-shadow:0 0 0 4px var(--pan)}
+#gauge{position:absolute;right:var(--r);bottom:var(--b);text-align:right;text-shadow:0 2px 10px #000}
+#sp{font-size:72px;font-weight:900;line-height:.9;font-variant-numeric:tabular-nums}#gauge small{font-size:16px;font-weight:700}
+#gauge div{width:170px;height:9px;background:rgba(0,0,0,.55);margin:8px 0 3px auto}#nb{display:block;height:100%;background:#58b7ff}#gauge>span:last-child{font-size:13px}
+#tot{position:absolute;right:var(--r);top:calc(var(--t) + 54px);text-align:right;font-size:14px;text-shadow:0 2px 8px #000}#sl{display:block;font-size:30px;font-weight:900;line-height:1;color:var(--gold)}
+#hint{position:absolute;left:0;right:0;top:24%;text-align:center;font-size:24px;font-weight:900;text-shadow:0 2px 12px #000}
+#toast{position:fixed;left:50%;top:33%;transform:translate(-50%,12px);text-align:center;opacity:0;transition:.25s;pointer-events:none;text-shadow:0 2px 14px #000;width:90vw}#toast.on{opacity:1;transform:translate(-50%,0)}#toast strong{display:block;font-size:clamp(24px,4vw,38px);font-weight:900;line-height:1.2}#toast span{font-size:16px}
+#wash header{position:absolute;left:var(--l);right:calc(var(--r) + 120px);top:var(--t);text-shadow:0 2px 10px #000}#ws{font-size:25px;font-weight:900;line-height:1.2}
+#wf{position:absolute;left:50%;bottom:var(--b);transform:translateX(-50%);display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;width:min(680px,calc(100vw - 32px))}
+#wf>div{background:var(--pan);padding:9px 16px 13px;font-weight:900}#wf i{display:block;height:9px;background:rgba(255,255,255,.16);margin-top:5px}#wb{display:block;height:100%;width:0;background:var(--gold)}#wp{float:right}
+#tu{grid-column:1/-1;justify-self:center;min-height:44px;font-size:15px}#wash.done #wf{display:none}#wash.done #ws{font-size:44px;color:var(--gold)}
+.box{position:absolute;right:max(5vw,16px);top:50%;transform:translateY(-50%);width:min(390px,calc(100vw - 32px));background:rgba(18,12,18,.9);padding:26px 28px 28px;pointer-events:auto}
+.box h2{font-size:21px;font-weight:900;line-height:1.3}.big{font-size:72px;font-weight:900;line-height:1.05;color:var(--gold)}#cs{font-size:33px;line-height:1.2;color:#ffd35c}.box p{margin-top:5px}.box button{width:100%;margin-top:20px}
+#rk{font-size:76px;font-weight:900;line-height:1.1;color:var(--gold)}.box dl{display:grid;grid-template-columns:1fr auto;gap:3px 14px;margin-top:10px}.box dd{font-weight:900;font-size:20px;text-align:right}
+#pad button{position:absolute;bottom:var(--b);width:76px;height:76px;padding:0;border-radius:50%;font-size:15px;background:rgba(18,12,18,.62);box-shadow:inset 0 0 0 2px rgba(255,255,255,.35);touch-action:none}#pad .on{background:var(--red)}
+#pad svg{width:30px;height:30px;fill:currentColor;vertical-align:middle}
+.touch #map{bottom:auto;top:calc(var(--t) + 112px);width:112px}.touch #gauge{bottom:calc(var(--b) + 176px)}.touch #sp{font-size:44px}.touch #gauge div{width:110px}
+@media(max-width:700px){#clock{top:calc(var(--t) + 116px);left:auto;right:var(--r);transform:none;text-align:right}#tm{font-size:36px}#job{padding:10px 14px}#js{font-size:16px}#jd{font-size:13px}#tot{top:calc(var(--t) + 52px)}#keys{display:none}.box{top:auto;bottom:var(--b);right:16px;transform:none;padding:20px}.big,#rk{font-size:54px}#sp{font-size:50px}#wash.done #ws{font-size:32px}}
+@media(max-height:460px){#logo{width:84px}#title{gap:8px;padding-bottom:calc(12vh + 6px)}h1{font-size:44px}#title p{display:none}.box{padding:14px 22px}.big,#rk{font-size:44px}.box button{margin-top:10px}.touch #map{top:auto;bottom:calc(var(--b) + 92px);width:96px}.touch #gauge{bottom:var(--b);right:calc(var(--r) + 186px)}.touch #gauge>span:last-child{display:none}}
+@media(prefers-reduced-motion:reduce){#job.in{animation:none}#toast{transition:none}}
+#lang{position:absolute;left:var(--l);top:var(--t);display:flex;gap:4px}#lang button{min-height:44px;padding:0 14px;font-size:15px;font-weight:700}#lang [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+:lang(km) #title p,:lang(km) .box p,:lang(km) #jd{line-height:1.65}:lang(km) button{line-height:1.5}:lang(km) #js,:lang(km) #ws,:lang(km) #toast strong,:lang(km) .box h2,:lang(km) #rk{line-height:1.5}:lang(km) #pad button{font-size:14px}:lang(km) #rk{font-size:46px}:lang(en) #rk{font-size:56px}
+@media(max-width:374px){:root{--l:12px;--r:12px}}
+</style>
+</head>
+<body>
+<canvas id="cv" tabindex="0" data-ta="cv"></canvas>
+<div id="load"><h2>Samurai Motors</h2><i><b id="ldb"></b></i><p id="ldt"></p></div>
+<button id="mu"></button>
+
+<section id="title" class="lay" hidden>
+  <div id="lang" role="group" data-ta="lang"><button data-lang="km" lang="km">ខ្មែរ</button><button data-lang="en" lang="en">English</button><button data-lang="ja" lang="ja">日本語</button></div>
+  <img id="logo" alt="SAMURAI MOTORS">
+  <h1>Shine Quest</h1>
+  <p data-t="title_p"></p>
+  <button id="go" class="main" data-t="go"></button>
+  <div id="keys"><b>W A S D / <span data-t="k_arrow"></span></b><span data-t="k_move"></span><b data-t="k_space"></b><span data-t="k_drift"></span><b>Shift</b><span data-t="k_boost"></span><b>C / R</b><span data-t="k_cam"></span></div>
+</section>
+
+<section id="hud" class="lay" hidden>
+  <div id="job"><div id="jn"></div><div id="js"></div><div id="jd"></div><div id="jp"></div></div>
+  <div id="clock"><div id="tm">0:00</div><div id="ds"></div></div>
+  <div id="tot"><span data-t="today"></span><span id="sl">0$</span></div>
+  <div id="hint"></div>
+  <canvas id="map" data-ta="map"></canvas>
+  <div id="gauge"><span id="sp">0</span> <small>km/h</small><div><b id="nb"></b></div><span data-t="boost_note"></span></div>
+</section>
+<div id="pad" class="lay" hidden>
+  <button data-k="l" style="left:var(--l)" data-ta="left"><svg viewBox="0 0 24 24"><path d="M16 4v16L5 12z"/></svg></button>
+  <button data-k="r" style="left:calc(var(--l) + 88px)" data-ta="right"><svg viewBox="0 0 24 24"><path d="M8 4v16l11-8z"/></svg></button>
+  <button data-k="u" style="right:var(--r)" data-t="p_go"></button>
+  <button data-k="d" style="right:calc(var(--r) + 86px)" data-t="p_stop"></button>
+  <button data-k="hb" style="right:calc(var(--r) + 86px);bottom:calc(var(--b) + 86px)" data-t="p_drift"></button>
+  <button data-k="b" style="right:var(--r);bottom:calc(var(--b) + 86px)" data-t="p_boost"></button>
+</div>
+<section id="wash" class="lay" hidden>
+  <header><div id="ws"></div><div id="wd"></div></header>
+  <div id="wf"><button id="tu" data-t="w_view"></button><button id="tl" data-t="w_left"></button><div><span data-t="w_pct"></span><span id="wp">0%</span><i><b id="wb"></b></i></div><button id="tr" data-t="w_right"></button></div>
+</section>
+<section id="card" class="lay" hidden><div class="box"><h2 id="ct"></h2><div id="cp" class="big"></div><div id="cs" role="img"></div><p id="c1"></p><p id="c2"></p><button id="cb" class="main"></button></div></section>
+<section id="res" class="lay" hidden><div class="box"><h2 data-t="r_t"></h2><div id="rk"></div><dl><dt data-t="r_sales"></dt><dd id="r1"></dd><dt data-t="r_star"></dt><dd id="r2"></dd><dt data-t="r_hits"></dt><dd id="r3"></dd><dt data-t="r_score"></dt><dd id="r4"></dd></dl><p id="rb"></p><button id="ag" class="main" data-t="again"></button></div></section>
+<div id="toast" role="status"></div>
+
+<script src="three.min.js"></script>
+<script src="i18n.js"></script>
+<script src="logo.js"></script>
+<script src="gfx.js"></script>
+<script src="models.js"></script>
+<script src="city.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

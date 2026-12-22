@@ -22,4 +22,5 @@ Samurai Motors ミニアプリ・静的アセットの **GitHub Pages 配信専�
 | staff-campaign-half-free.html / flyer-3services-2026-06.html | キャンペーン告知ページ |
 | flyer-2026-05.jpg / flyer.png | チラシ画像（予約Bot /start で送信） |
 | logo.png | ロゴ（各ミニアプリから参照） |
+| game/ | 3Dゲーム Shine Quest（一般公開・クメール語/英語/日本語。元は非公開リポ Day1 の output/SamuraiMotors_Game。直したらフォルダごとコピー） |
 | nyumon/index.html / nyumon/sw.js | 教育アプリ SAMURAI NYUMON の入口（中身なし。番号と鍵が合った人にだけ、受け口が非公開の Drive からアプリ本体を返す・2026-11-30） |
