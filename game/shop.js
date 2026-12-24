@@ -5,7 +5,7 @@ const Shop = {
   ready: false, on: false, step: 0, sh: 0, shT: 0, look: null, lt: 0,
   cash() { return +Save.get('cash') || 0; }, own(k) { return Save.get('own_' + k) === '1'; }, n() { return GOODS.filter(g => this.own(g[0])).length; }, lv() { return this.n() + 1; }, bits() { return GOODS.reduce((a, g, i) => a + (this.own(g[0]) ? 1 << i : 0), 0); },
   rate() { return 1 + this.n() * .1; }, can() { return GOODS.some(g => !this.own(g[0]) && g[1] <= this.cash()); },
-  earn(s) { const n = Math.round(s * this.rate()); Save.set('cash', this.cash() + n); return n; },
+  earn(s) { const n = Math.round(s * this.rate()); Save.set('cash', this.cash() + n); Move.sync(); return n; },
   build(q, scene, hq, logo) { // 本社（トゥールコック）。形は blender/shop.py、文字と床の模様はここ
     this.hq = hq; const o = this.o = new THREE.Group(), a = Math.atan2(hq.n.x, hq.n.z), S = Math.sin(a), K = Math.cos(a); o.position.copy(hq.car).addScaledVector(hq.n, -5.7).setY(.12); o.rotation.y = a; this.g = {};
     const led = (c, g, b, day) => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(c, c * g, c * b) }); if (day) GLOWS.push([m, day]); return m; }, M = { matte: mat({ vertexColors: true, roughness: .68 }), gloss: mat({ vertexColors: true, roughness: .2, envMapIntensity: .8 }), metal: mat({ vertexColors: true, roughness: .32, metalness: .75, envMapIntensity: 1.2 }), amber: mat({ vertexColors: true, roughness: .2, metalness: .5, envMapIntensity: 1.5 }), led: led(2.6, 1, .92), led2: led(3.8, 1, 1), warm: led(2.4, .95, .8, .5), shoji: led(1.5, .95, .82, .62), lantern: led(1.7, .93, .76, .62), room: led(.86, .955, .87), wall: led(.8, .97, .92), shut: mat({ vertexColors: true, roughness: .4, metalness: .5 }) };
@@ -62,7 +62,7 @@ const Shop = {
     for (const [k, p] of GOODS) { const o = document.createElement('button'), n = document.createElement('strong'), s = document.createElement('span'), has = this.own(k), c = this.cash(); n.textContent = T('s_' + k); s.textContent = has ? T('s_have') : c >= p ? p + '$' : T('s_need', { n: p - c }); o.append(n, s); o.className = has ? 'has' : c >= p ? 'can' : ''; o.onclick = () => has ? this.show(k) : c >= p ? this.buy(k, p) : (this.show(k, 1)); b.append(o); }
   },
   show(k, ghost) { this.reset(); this.look = k; this.lt = 3.2; if (ghost) { this.g[k].visible = true; this.gt = setTimeout(() => this.g[k].visible = this.own(k), 2600); } }, // 買う前でも、少しの間だけ見られる
-  buy(k, p) { if (this.own(k) || this.cash() < p) return; Save.set('cash', this.cash() - p); Save.set('own_' + k, 1); this.reset(); this.look = k; this.lt = 3.6; this.fx && this.fx(k); this.draw(); },
+  buy(k, p) { if (this.own(k) || this.cash() < p) return; Save.set('cash', this.cash() - p); Save.set('own_' + k, 1); Move.sync(); this.reset(); this.look = k; this.lt = 3.6; this.fx && this.fx(k); this.draw(); },
   // ── 友達の店を見せる（保存はしない）
   friend(done) { this.fr = done; this.open(false); GOODS.forEach(([k], i) => this.g[k].visible = !!(FSHOP >> i & 1)); $('frt').textContent = T('fr_t', { n: 1 + GOODS.filter((g, i) => FSHOP >> i & 1).length }); show2('fr', true); $('frb').focus({ preventScroll: true }); },
   friendEnd() { const d = this.fr; if (!d) return; this.fr = null; show2('fr', false); this.close(); d(); },

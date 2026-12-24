@@ -97,6 +97,8 @@ h1{font:700 clamp(40px,7.4vw,92px)/.95 Cinzel,"Times New Roman",serif;text-shado
 #shop .gb{position:absolute;left:50%;bottom:var(--b);transform:translateX(-50%);width:min(640px,calc(100vw - 20px));background:rgba(18,12,18,.88);padding:12px;pointer-events:auto;display:grid;gap:9px}#shop p{font-size:14px;text-align:center}#spg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#spg button{padding:8px 4px;min-height:66px;background:#3a2a34;font-size:14px;display:grid;gap:3px;align-content:center}#spg strong{line-height:1.3}#spg span{font-weight:700;font-size:13px;opacity:.85;line-height:1.3}#spg .can{background:var(--gold);color:#1b1210}#spg .has{background:#1f4a35}#shop .rw{display:grid;grid-template-columns:1fr 1fr;gap:8px}#shop .rw button{min-height:54px;padding:0 10px;font-size:17px}#shop .gold{background:var(--ink);color:#1b1210}#spk{min-height:44px;background:none;font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:4px}
 #bsx{position:absolute;left:50%;bottom:calc(var(--b) + 4vh);transform:translateX(-50%);width:min(520px,calc(100vw - 28px));background:rgba(18,12,18,.9);border-top:4px solid var(--gold);padding:20px 22px 22px;text-align:center;pointer-events:auto}#bst{font-size:27px;font-weight:900;color:var(--gold);line-height:1.4}#bsp{font-size:18px;margin:6px 0 16px;line-height:1.65}#bsb{width:100%}#bsx.in{animation:bs .35s cubic-bezier(.2,1.3,.4,1)}@keyframes bs{from{transform:translate(-50%,30px);opacity:0}}#bsk{position:absolute;left:var(--l);top:var(--t);font-size:14px;font-weight:700;min-height:44px}
 @media(min-aspect-ratio:8/10){#shop .gb,#bsx{left:auto;right:var(--r);transform:none;width:min(420px,42vw)}#spg{grid-template-columns:1fr 1fr}@keyframes bs{from{transform:translateY(30px);opacity:0}}}@media(max-width:560px){#spg{grid-template-columns:1fr 1fr}#spg button{min-height:58px}}@media(max-height:460px){#shop .gb{padding:8px;gap:6px}#shop p{display:none}#spg button{min-height:48px}#shop .rw button{min-height:44px}#shop .hd{padding:4px 12px;font-size:18px}#res #rb{display:none}#res .lk{flex-direction:row;align-items:center}#res #bok{width:auto;flex:1.6;min-height:44px}#res #fol{flex:1;text-align:center}#spg{grid-template-columns:1fr 1fr!important}#shop .gb{bottom:10px}#spg button{padding:3px 4px;min-height:44px}#spk{min-height:44px}#bsx{padding:10px 18px 14px}#bsp{margin:2px 0 8px;font-size:16px}#bsb{min-height:46px}}:lang(km) #spg strong,:lang(km) #spg span{line-height:1.55}@media(prefers-reduced-motion:reduce){#bsx.in{animation:none}}
+#tri0{align-self:flex-start;width:max-content;background:none;font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:4px;min-height:44px;padding:0 4px;text-shadow:0 1px 6px #000}.rw2{display:grid;grid-template-columns:1fr 1fr}#trb{min-height:44px;background:none;font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:4px}@media(max-height:460px){#tri0{position:absolute;right:var(--r);bottom:calc(12vh + 6px)}}
+@media(max-height:360px){#logo{display:none}}#mov{position:fixed;inset:0;z-index:8;background:rgba(14,9,14,.94);display:grid;place-items:center;padding:14px;overflow:auto}#mov .bx{width:min(94vw,440px);display:grid;gap:12px;text-align:center}#trm{display:grid;gap:8px}#trm h2{font-size:20px}#trc{font-size:42px;letter-spacing:.06em;color:var(--gold);font-weight:900;user-select:all;-webkit-user-select:all}#mov p{font-size:15px;line-height:1.6}#mov label{font-weight:900;margin-top:6px}#mov .in{display:grid;grid-template-columns:1fr auto;gap:8px}#tri{min-width:0;min-height:52px;font:900 20px/1 inherit;font-size:20px;text-align:center;text-transform:uppercase;background:#fff;color:#1b1210;border:0;padding:0 8px}#trg{min-height:52px;padding:0 18px;font-size:17px}#trw{opacity:.8}#trs{min-height:1.6em;color:var(--gold);font-weight:900}#trx{min-height:48px}@media(max-height:460px){#mov .bx{gap:5px}#trc{font-size:30px}#mov p{font-size:13px;line-height:1.4}#trm{gap:2px}#trm h2{font-size:15px}#mov label{margin:0}#tri,#trg{min-height:44px}#trx{min-height:44px}}
 /* 縦の画面：文は地図と時計の下、矢印の上に重ねない */
 @media(max-width:700px) and (min-height:461px){.touch #map{width:96px}.touch #hint,.touch #hint.co{top:calc(var(--t) + 244px)}.touch #hint{left:var(--l);right:var(--r);font-size:19px}.touch #hint.co{left:50%;right:auto;font-size:16px;padding:7px 13px}#vs{left:auto;right:var(--r);transform:none;top:calc(var(--t) + 60px);font-size:14px}.touch #clock{top:calc(var(--t) + 122px)}#js{font-size:15px!important}}
 /* 背の低い縦画面（Facebook の中など）：文は左に寄せて、右の速度計を避ける */
@@ -120,7 +122,7 @@ h1{font:700 clamp(40px,7.4vw,92px)/.95 Cinzel,"Times New Roman",serif;text-shado
   <p id="rival" hidden></p>
   <div id="td"></div>
   <div id="cities"></div>
-  <div class="two"><button id="go" class="main" data-t="go"></button><button id="spb" data-t="shop" hidden></button><button id="gb" data-t="garage"></button><button id="rkb" data-t="rank_b" hidden></button></div>
+  <div class="two"><button id="go" class="main" data-t="go"></button><button id="spb" data-t="shop" hidden></button><button id="gb" data-t="garage"></button><button id="rkb" data-t="rank_b" hidden></button></div><button id="tri0" data-t="tr_i" hidden></button>
   <div id="keys"><b>W A S D / <span data-t="k_arrow"></span></b><span data-t="k_move"></span><b data-t="k_space"></b><span data-t="k_drift"></span><b>Shift</b><span data-t="k_boost"></span><b>C / R</b><span data-t="k_cam"></span></div>
 </section>
 
@@ -144,7 +146,8 @@ h1{font:700 clamp(40px,7.4vw,92px)/.95 Cinzel,"Times New Roman",serif;text-shado
 </section>
 <section id="card" class="lay" hidden><div class="box"><h2 id="ct"></h2><div class="cr"><div id="cp" class="big"></div><b id="cg"></b></div><div id="cs" role="img"></div><p id="c1"></p><p id="c2"></p><p id="c3"></p><div id="qz"><small data-t="quiz_h"></small><b id="qq"></b><div id="qo"></div><p id="qw" role="status"></p></div><button id="cb" class="main"></button></div></section>
 <section id="res" class="lay" hidden><div class="box"><h2><span id="rc"></span> <span id="rk"></span></h2><div class="big" id="rs">0</div><p id="rv"></p><dl><dt data-t="r_star"></dt><dd id="r1"></dd><dt data-t="r_shine"></dt><dd id="r5"></dd><dt data-t="r_time"></dt><dd id="r2"></dd><dt data-t="k_drift"></dt><dd id="r3"></dd><dt data-t="r_safe"></dt><dd id="r4"></dd></dl><p id="rb"></p><p id="rd"></p><button id="wk" class="tx" hidden></button><button id="rsp" class="tx" hidden></button><button id="gp"></button><button id="sh" class="main" data-t="share"></button><button id="nx" class="gold" hidden></button><button id="ag" data-t="again"></button><div id="oc"></div><div class="lk"><a id="fol" target="_blank" rel="noopener" data-t="follow"></a><a id="bok" target="_blank" rel="noopener" data-t="book"></a></div></div></section>
-<section id="shop" class="lay" hidden><div class="hd"><b data-t="shop"></b> <b id="spl"></b><span><i data-t="s_cash"></i> <b id="spc"></b></span></div><div class="gb"><div id="spg"></div><p data-t="s_note"></p><div class="rw"><button id="sps" class="gold" data-t="s_share"></button><button id="spx" class="main" data-t="go"></button></div><button id="spk" data-t="close"></button></div></section>
+<section id="shop" class="lay" hidden><div class="hd"><b data-t="shop"></b> <b id="spl"></b><span><i data-t="s_cash"></i> <b id="spc"></b></span></div><div class="gb"><div id="spg"></div><p data-t="s_note"></p><div class="rw"><button id="sps" class="gold" data-t="s_share"></button><button id="spx" class="main" data-t="go"></button></div><div class="rw2"><button id="spk" data-t="close"></button><button id="trb" data-t="tr_b"></button></div></div></section>
+<section id="mov" role="dialog" aria-modal="true" aria-label="Transfer code" hidden><div class="bx"><div id="trm"><h2 data-t="tr_b"></h2><b id="trc" translate="no"></b><p data-t="tr_p"></p></div><label for="tri" data-t="tr_i"></label><div class="in"><input id="tri" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCDE-23456"><button id="trg" class="main" data-t="tr_g"></button></div><p id="trw" data-t="tr_w"></p><p id="trs" role="status"></p><button id="trx" data-t="close"></button></div></section>
 <section id="fr" class="lay" hidden><h2 id="frt"></h2><button id="frb" class="main" data-t="fr_b"></button></section>
 <section id="boss" class="lay" hidden><button id="bsk" data-t="skip"></button><div id="bsx" role="dialog" aria-labelledby="bst" aria-describedby="bsp"><h2 id="bst"></h2><p id="bsp"></p><button id="bsb" class="main"></button></div></section>
 <section id="garage" class="lay" hidden><div class="gb"><div id="gbox"></div><p id="gnext"></p><button id="gx" class="main" data-t="g_ok"></button></div></section>
@@ -156,21 +159,22 @@ h1{font:700 clamp(40px,7.4vw,92px)/.95 Cinzel,"Times New Roman",serif;text-shado
 <div id="toast" role="status"></div>
 
 <script src="three.min.js"></script>
-<script src="i18n.js?v=15"></script>
-<script src="logo.js?v=15"></script>
-<script src="stage.js?v=15"></script>
-<script src="net.js?v=15"></script>
-<script src="rank.js?v=15"></script>
-<script src="quiz.js?v=15"></script>
-<script src="share.js?v=15"></script>
-<script src="gfx.js?v=15"></script>
-<script src="tex.js?v=15"></script>
-<script src="models.js?v=15"></script>
-<script src="mesh.js?v=15"></script>
-<script src="city.js?v=15"></script>
-<script src="props.js?v=15"></script>
-<script src="garage.js?v=15"></script>
-<script src="shop.js?v=15"></script>
-<script src="game.js?v=15"></script>
+<script src="i18n.js?v=16"></script>
+<script src="logo.js?v=16"></script>
+<script src="stage.js?v=16"></script>
+<script src="net.js?v=16"></script>
+<script src="rank.js?v=16"></script>
+<script src="save.js?v=16"></script>
+<script src="quiz.js?v=16"></script>
+<script src="share.js?v=16"></script>
+<script src="gfx.js?v=16"></script>
+<script src="tex.js?v=16"></script>
+<script src="models.js?v=16"></script>
+<script src="mesh.js?v=16"></script>
+<script src="city.js?v=16"></script>
+<script src="props.js?v=16"></script>
+<script src="garage.js?v=16"></script>
+<script src="shop.js?v=16"></script>
+<script src="game.js?v=16"></script>
 </body>
 </html>

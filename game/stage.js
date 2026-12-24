@@ -11,7 +11,7 @@ const QS = new URLSearchParams(location.search);
 // 友達からの挑戦（リンクに点数が入っている）
 const FSHOP = /^([0-9]|1[0-5])$/.test(QS.get('shop') || '') ? +QS.get('shop') : -1; // 友達の店の飾り（番号）。無ければ -1
 const RIVAL = (() => { const n = parseInt(QS.get('s'), 10); return n > 0 && n <= 10000 ? n : 0; })();
-const Save = { // この端末だけに残す記録
+const Save = { // 端末に残す記録（引き継ぎ番号を出した人の分だけ、save.js がサーバーにも預ける）
   mem: {}, ok: (() => { try { localStorage.setItem('sq2_t', '1'); return localStorage.getItem('sq2_t') === '1'; } catch (e) { return false; } })(), // 保存できない端末では、開いている間だけ覚える
   get(k) { if (k in this.mem) return this.mem[k]; try { return localStorage.getItem('sq2_' + k); } catch (e) { return null; } }, set(k, v) { v = String(v); try { localStorage.setItem('sq2_' + k, v); delete this.mem[k]; } catch (e) { this.mem[k] = v; } },
   best(c) { return +this.get('best_' + c) || 0; },
