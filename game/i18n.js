@@ -2,6 +2,8 @@
 // 画面の言葉（クメール語・英語・日本語）。クメール語は 校閲済みの文だけを置く。{ } は数字や名前が入る所
 const TXT = {
   km: {
+    b1t: 'សូមអបអរសាទរ!', b1: 'ចាប់ពីថ្ងៃនេះ អ្នកជាម្ចាស់ហាង SAMURAI MOTORS Mobile Car Care ហើយ!', b1b: 'បើកទ្វារហាង', b2t: 'Samurai Bike ដំបូងរបស់អ្នក!', b2: 'អ្នកបានទិញ Samurai Bike មួយគ្រឿងហើយ។ ជិះវាទៅរកភ្ញៀវដល់កន្លែង។', b2b: 'បន្ត', b3t: 'មានការកក់ចូលមកហើយ!', b3: 'ភ្ញៀវដំបូងកំពុងរង់ចាំអ្នក។ លាងឡាន រកលុយ ហើយពង្រីកហាងរបស់អ្នក!', b3b: 'ចេញដំណើរ', skip: 'រំលង',
+    shop: 'ហាងរបស់ខ្ញុំ', s_cash: 'លុយហាង', s_neon: 'ភ្លើងណេអុង', s_shelf: 'ធ្នើរឧបករណ៍', s_hex: 'ភ្លើងប្រាំមួយជ្រុង', s_sofa: 'សាឡុងភ្ញៀវ', s_armor: 'អាវក្រោះសាមូរ៉ៃ', s_have: 'មានហើយ', s_need: 'ខ្វះ {n}$ ទៀត', s_note: 'រាល់របស់មួយដែលទិញ ចំណូលកើន 10%', s_share: 'បង្ហាញហាងខ្ញុំ', s_text: 'ខ្ញុំក្លាយជាម្ចាស់ហាង SAMURAI MOTORS ហើយ! ហាងខ្ញុំ Lv.{n}។ ចុះហាងរបស់អ្នកវិញ? បង្ហាញឱ្យមើលផង!', s_dare: 'ចុះហាងរបស់អ្នកវិញ? បង្ហាញឱ្យមើលផង!', r_earn: 'ចំណូល +{n}$ (លុយហាង {m}$)', r_buy: 'អាចទិញរបស់ថ្មីបានហើយ!',
     near: 'ជិតដល់ហើយ! {n}m ទៀតដល់សសរពន្លឺ', arrive: 'ដល់ហើយ!', how_t: 'វិធីលេង មានតែ 3 យ៉ាងប៉ុណ្ណោះ', how1: 'បត់ដោយមេដៃឆ្វេង។ Samurai Bike រត់ទៅមុខដោយស្វ័យប្រវត្តិ', how2: 'ទៅតាមព្រួញពណ៌លឿង។ ចូលក្នុងសសរពន្លឺ គឺដល់ហើយ', how3: 'ជូតឡានដោយម្រាមដៃ ឱ្យភ្លឺស្អាត', how_ok: 'យល់ហើយ! តោះទៅ', pause: 'ផ្អាក', resume: 'លេងបន្ត', restart: 'ចាប់ផ្ដើមពីដើមវិញ', menu: 'ត្រឡប់ទៅម៉ឺនុយ',
     quiz_h: 'គន្លឹះថែឡានខ្លីៗ',
     quiz_ok: 'ត្រឹមត្រូវ!',
@@ -32,6 +34,8 @@ const TXT = {
     ld0: 'កំពុងផ្ទុក', ld1: 'កំពុងបើកភ្លើងក្នុងទីក្រុង', ld2: 'កំពុងសាងសង់អគារ', ld3: 'កំពុងរៀបចំ Samurai Bike', ld4: 'កំពុងរៀបចំផ្លូវ', ld5: 'កំពុងបាញ់ទឹកលើផ្លូវ', fail: 'ឧបករណ៍នេះមិនអាចបង្ហាញហ្គេម 3D បានទេ។ សូមបើកក្នុង Chrome ឬ Edge លើកុំព្យូទ័រ។',
   },
   en: {
+    b1t: 'Congratulations!', b1: 'From today, you run your own SAMURAI MOTORS Mobile Car Care shop.', b1b: 'Open the shutter', b2t: 'Your first ride!', b2: 'You bought a Samurai Bike. Ride it to your customers.', b2b: 'Next', b3t: 'A booking came in!', b3: 'Your first customer is waiting. Wash cars, earn money and grow your shop!', b3b: 'Let’s go', skip: 'Skip',
+    shop: 'My shop', s_cash: 'Shop money', s_neon: 'Neon sign', s_shelf: 'Tool shelf', s_hex: 'Hexagon lights', s_sofa: 'Guest sofa', s_armor: 'Samurai armor', s_have: 'Owned', s_need: '{n}$ to go', s_note: 'Each item adds 10% to your sales', s_share: 'Show off my shop', s_text: 'I now run a SAMURAI MOTORS shop! Mine is Lv.{n}. Show me yours!', s_dare: 'Show me your shop!', r_earn: 'Sales +{n}$ (shop money {m}$)', r_buy: 'You can buy something new!',
     near: 'Almost there! {n} m to the light', arrive: 'You made it!', how_t: 'Just 3 things', how1: 'Steer with your left thumb. The bike moves by itself', how2: 'Follow the yellow arrow. Enter the light to arrive', how3: 'Rub the car with your finger until it shines', how_ok: 'Got it! Let’s ride', pause: 'Paused', resume: 'Continue', restart: 'Start over', menu: 'Back to menu',
     quiz_h: 'Car care in 5 seconds',
     quiz_ok: 'Correct!',
@@ -62,6 +66,8 @@ const TXT = {
     ld0: 'Loading', ld1: 'Turning on the city lights', ld2: 'Putting up buildings', ld3: 'Getting the Samurai Bike ready', ld4: 'Setting up the streets', ld5: 'Wetting the road', fail: 'This device could not show 3D. Please open it in Chrome or Edge on a computer.',
   },
   ja: {
+    b1t: 'おめでとうございます！', b1: 'あなたは今日から、SAMURAI MOTORS モバイルカーケアの店長です。', b1b: 'シャッターを開ける', b2t: '最初の1台！', b2: 'サムライバイクを買いました。これで、お客さまのところへ行きます。', b2b: '次へ', b3t: '予約が入りました！', b3: '最初のお客さまが待っています。洗って、かせいで、店を大きくしよう！', b3b: '出発する', skip: 'スキップ',
+    shop: '自分の店', s_cash: '店のお金', s_neon: 'ネオン', s_shelf: '道具の棚', s_hex: '六角ライト', s_sofa: 'お客さま用ソファ', s_armor: '侍のよろい', s_have: '設置ずみ', s_need: 'あと{n}$', s_note: '1つ買うごとに、売上が10%アップ', s_share: '店を自慢する', s_text: 'SAMURAI MOTORS の店長になりました！わたしの店は Lv.{n}。あなたの店も見せて！', s_dare: 'あなたの店も見せて！', r_earn: '売上 +{n}$（店のお金 {m}$）', r_buy: '新しい物が買えます！',
     near: 'もうすぐ到着！光の柱まで {n}m', arrive: '到着！', how_t: '操作は3つだけ', how1: '左の親指で曲がる。前へは自動で進む', how2: '黄色い矢印のほうへ。光の柱に入れば到着', how3: '車を指でこすって、ピカピカに', how_ok: 'わかった！走り出す', pause: '一時停止', resume: 'つづける', restart: '最初からやり直す', menu: 'メニューに戻る',
     quiz_h: 'ひとくちカーケア',
     quiz_ok: '正解！',

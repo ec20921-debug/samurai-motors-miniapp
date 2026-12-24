@@ -11,13 +11,13 @@ const Garage = {
   next() { const i = PART_ORDER.findIndex((_, i) => partAt(i) > this.total()); return i < 0 ? 0 : partAt(i) - this.total(); },
   init(bike) {
     this.bike = bike; this.tint = [];
-    const u = bike.userData, reg = (m, from) => { const a = m.geometry.attributes.color, idx = from.map(h => { const c = C(h), l = []; for (let i = 0; i < a.count; i++) if (Math.abs(a.getX(i) - c.r) + Math.abs(a.getY(i) - c.g) + Math.abs(a.getZ(i) - c.b) < 1e-3) l.push(i); return l; }); return { a, idx }; };
+    const u = bike.userData, reg = (m, from) => { const a = m.geometry.attributes.color, ud = m.geometry.userData, q = ud.pal, idx = from.map(h => { const c = C(h), l = []; for (let i = 0; i < a.count; i++) { const p = q && q[ud.id[i]]; if (Math.abs((p ? p[0] : a.getX(i)) - c.r) + Math.abs((p ? p[1] : a.getY(i)) - c.g) + Math.abs((p ? p[2] : a.getZ(i)) - c.b) < 1e-3) l.push(i); } return l; }); return { a, idx, ao: ud.ao }; };
     this.body = []; bike.traverse(o => { if (o.isMesh && o.geometry.attributes.color && !u.rear.includes(o)) { const r = reg(o, [PARTS.paint[0]]); if (r.idx[0].length) this.body.push(r); } }); this.rims = u.rear.map(m => reg(m, PARTS.wheel[0]));
     const t = canvasTex(128, 128, (x, w) => { const g = x.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, '#fff'); g.addColorStop(.45, '#888'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, w, w); }, false);
     this.gm = new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }); this.gl = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 5.4).rotateX(-Math.PI / 2), this.gm); this.gl.position.y = .05; this.gl.renderOrder = 3; bike.add(this.gl); this.apply();
   },
   apply() {
-    const put = (r, cols) => { r.idx.forEach((l, k) => { const c = C(cols[k]); for (const i of l) r.a.setXYZ(i, c.r, c.g, c.b); }); r.a.needsUpdate = true; }; for (const r of this.body) put(r, [PARTS.paint[this.sel('paint')]]); for (const r of this.rims) put(r, PARTS.wheel[this.sel('wheel')]);
+    const put = (r, cols) => { r.idx.forEach((l, k) => { const c = C(cols[k]); for (const i of l) { const o = r.ao ? r.ao[i] : 1; r.a.setXYZ(i, c.r * o, c.g * o, c.b * o); } }); r.a.needsUpdate = true; }; for (const r of this.body) put(r, [PARTS.paint[this.sel('paint')]]); for (const r of this.rims) put(r, PARTS.wheel[this.sel('wheel')]);
     const g = PARTS.glow[this.sel('glow')]; this.gl.visible = !!g; if (g) this.gm.color.copy(C(g)).multiplyScalar(2.6); const s = PARTS.smoke[this.sel('smoke')]; this.smoke = s ? C(s) : null;
   },
   draw() { // 選ぶ画面

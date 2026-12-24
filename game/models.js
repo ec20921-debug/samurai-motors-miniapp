@@ -271,6 +271,18 @@ function samuraiBike(logo) {
   dress(o, { W: 1.35, L: 3.4 }); o.userData = { b, fr, fw, rear, tail, L: 3.5, W: 1.4 }; o.scale.setScalar(1.12); return o;
 }
 
+// Blender で作ったサムライバイク
+function samuraiBike3(q, logo) {
+  const o = new THREE.Group(), b = new THREE.Group(); o.add(b); const sh = (g, mt, at, par = b) => { const k = new THREE.Mesh(g, mt); if (at) k.position.set(...at); k.castShadow = mt.opacity > .9; k.receiveShadow = true; par.add(k); return k; };
+  const gloss = mat({ vertexColors: true, roughness: .16, metalness: 0, envMapIntensity: 1.25 }), matte = mat({ vertexColors: true, roughness: .5, metalness: .02 }), metal = mat({ vertexColors: true, roughness: .3, metalness: .82, envMapIntensity: 1.35 }), glass = new THREE.MeshStandardMaterial({ color: C(0x20262c), roughness: .03, metalness: .2, transparent: true, opacity: .3, envMapIntensity: 1.9 });
+  sh(q.gloss, gloss); sh(q.matte, matte); sh(q.metal, metal); sh(q.glass, glass); sh(q.head, MATS.head); sh(q.amber, MATS.amber); const tail = [sh(q.tail, MATS.tail)];
+  const fr = new THREE.Group(); fr.position.set(...q.fw.userData.at); b.add(fr); const fw = sh(q.fw, matte, 0, fr); sh(q.ffend, gloss, 0, fr); const [rx, ry, rz] = q.rw.userData.at, rear = [1, -1].map(s => { const w = sh(q.rw, matte, [rx * s, ry, rz]); return w; });
+  const pt = panelTex(logo), dt = canvasTex(512, 1024, (x, w, h) => { x.fillStyle = '#0d0d10'; x.fillRect(0, 0, w, h); x.drawImage(logo, 76, 250, 360, 334); x.textAlign = 'center'; x.fillStyle = '#d9ab5e'; x.font = '700 40px Cinzel,serif'; x.fillText('SAMURAI MOTORS', w / 2, 640); x.fillStyle = '#e8e2d6'; x.font = '600 25px "Zen Kaku Gothic New",sans-serif'; x.fillText('Japanese Craftsmanship. Delivered.', w / 2, 682); }), pm = t => { const m = mat({ map: t, roughness: .22, envMapIntensity: .9, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .32 }); EMIT.push([m, .32, .03]); return m; };
+  const a = pm(pt), d = pm(dt); for (const x of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.21), a); p.position.set(x * .696, 1.565, -.72); p.rotation.y = x * Math.PI / 2; b.add(p); const k = new THREE.Mesh(new THREE.PlaneGeometry(.555, 1.19), d); k.position.set(x * .32, 1.56, -1.7885); k.rotation.y = Math.PI; b.add(k); }
+  const pl = new THREE.Mesh(plateG, MATS.plate); pl.position.set(0, .69, -1.79); pl.rotation.y = Math.PI; b.add(pl);
+  dress(o, { W: 1.35, L: 3.4 }); o.userData = { b, fr, fw, rear, tail, L: 3.5, W: 1.4 }; o.scale.setScalar(1.12); return o;
+}
+
 // バイクとトゥクトゥク（街の交通）
 function moto(col, geo) {
   const g = new Geo(), c = C(col), K = C(0x101012), skin = C(0x8a5a3a), sh = C(pick([0xc8ccd2, 0x2d4a78, 0x7c2430, 0xd8a43a, 0x2f6b52])), o = new THREE.Group();
