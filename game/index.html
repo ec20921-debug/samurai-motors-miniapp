@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>Shine Quest | SAMURAI MOTORS</title>
-<meta name="description" content="បើក Samurai Bike កាត់ទីក្រុងពេលព្រលប់ ហើយធ្វើឱ្យឡានរបស់ភ្ញៀវភ្លឺស្អាត។ មួយថ្ងៃមានការកក់ចំនួន 5។ តើអ្នកទៅទាន់ម៉ោងណាត់ទេ?">
-<meta property="og:type" content="website"><meta property="og:url" content="https://ec20921-debug.github.io/samurai-motors-miniapp/game/">
-<meta property="og:title" content="Shine Quest | SAMURAI MOTORS"><meta property="og:description" content="បើក Samurai Bike កាត់ទីក្រុងពេលព្រលប់ ហើយធ្វើឱ្យឡានរបស់ភ្ញៀវភ្លឺស្អាត។ មួយថ្ងៃមានការកក់ចំនួន 5។ តើអ្នកទៅទាន់ម៉ោងណាត់ទេ?">
-<meta property="og:image" content="https://ec20921-debug.github.io/samurai-motors-miniapp/game/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="description" content="ជិះ Samurai Bike កាត់ទីក្រុង ហើយធ្វើឱ្យឡានរបស់ភ្ញៀវភ្លឺស្អាត។ ពិន្ទុពេញ 10,000។ តើអ្នកអាចបានប៉ុន្មានពិន្ទុ?">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Shine Quest | SAMURAI MOTORS"><meta property="og:description" content="ជិះ Samurai Bike កាត់ទីក្រុង ហើយធ្វើឱ្យឡានរបស់ភ្ញៀវភ្លឺស្អាត។ ពិន្ទុពេញ 10,000។ តើអ្នកអាចបានប៉ុន្មានពិន្ទុ?">
+<meta property="og:image" content="https://ec20921-debug.github.io/samurai-motors-miniapp/game/og.jpg?v=3"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
-<meta name="claude:search" content="A playable 3D driving game in the browser. The player drives the white Samurai Motors three-wheeler through a rainy dusk city inspired by Phnom Penh, stops at bookings, wipes dirt off customer cars by dragging, and earns stars. Open-city, GTA-like chase camera with a cinematic title screen. Text in Khmer, English or Japanese. Prototype.">
+<meta name="claude:search" content="A playable 3D driving game in the browser. The player drives the white Samurai Motors three-wheeler through a sunny city inspired by Phnom Penh, stops at bookings, wipes dirt off customer cars by dragging, and earns stars. Open-city, GTA-like chase camera with a cinematic title screen. Text in Khmer, English or Japanese. Prototype.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Kantumruy+Pro:wght@500;700&display=swap" rel="stylesheet">
@@ -57,11 +57,23 @@ h1{font:700 clamp(40px,7.4vw,92px)/.95 Cinzel,"Times New Roman",serif;text-shado
 .touch #map{bottom:auto;top:calc(var(--t) + 112px);width:112px}.touch #gauge{bottom:calc(var(--b) + 206px)}.touch #sp{font-size:44px}.touch #gauge div{width:110px}
 @media(max-width:700px){#clock{top:calc(var(--t) + 116px);left:auto;right:var(--r);transform:none;text-align:right}#tm{font-size:36px}#job{padding:10px 14px}#js{font-size:16px}#jd{font-size:13px}#tot{top:calc(var(--t) + 52px)}#keys{display:none}.box{top:auto;bottom:var(--b);right:16px;transform:none;padding:20px}.big,#rk{font-size:54px}#sp{font-size:50px}#wash.done #ws{font-size:32px}}
 @media(max-width:700px){.touch #map{top:calc(var(--t) + 138px)}#dr{top:29%}#dp{font-size:42px}}
-@media(max-height:460px){#logo{width:84px}#title{gap:8px;padding-bottom:calc(12vh + 6px)}h1{font-size:44px}#title p{display:none}.box{padding:14px 22px}.big,#rk{font-size:44px}.box button{margin-top:10px}.touch #map{top:auto;bottom:calc(var(--b) + 92px);width:96px}.touch #gauge{bottom:var(--b);right:calc(var(--r) + 212px)}.touch #gauge>span:last-child{display:none}.touch #dr{right:calc(var(--r) + 212px);top:30%}}
+@media(max-height:460px){#logo{width:84px}#title{gap:8px;padding-bottom:calc(12vh + 6px)}h1{font-size:44px}#title p:not(#rival){display:none}.box{padding:14px 22px}.big,#rk{font-size:44px}.box button{margin-top:10px}.touch #map{top:auto;bottom:calc(var(--b) + 92px);width:96px}.touch #gauge{bottom:var(--b);right:calc(var(--r) + 212px)}.touch #gauge>span:last-child{display:none}.touch #dr{right:calc(var(--r) + 212px);top:30%}}
 @media(prefers-reduced-motion:reduce){#job.in{animation:none}#toast{transition:none}}
 #lang{position:absolute;left:var(--l);top:var(--t);display:flex;gap:4px}#lang button{min-height:44px;padding:0 14px;font-size:15px;font-weight:700}#lang [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 :lang(km) #title p,:lang(km) .box p,:lang(km) #jd{line-height:1.65}:lang(km) button{line-height:1.5}:lang(km) #js,:lang(km) #ws,:lang(km) #toast strong,:lang(km) .box h2,:lang(km) #rk{line-height:1.5}:lang(km) #pad button{font-size:14px}:lang(km) #rk{font-size:46px}:lang(en) #rk{font-size:56px}
 @media(max-width:374px){:root{--l:12px;--r:12px}}
+#cities{display:grid;grid-template-columns:repeat(4,auto);gap:6px}#cities button{min-height:58px;padding:7px 14px;text-align:left}#cities strong{display:block;font-size:16px;line-height:1.35}#cities span{font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;opacity:.85}#cities [aria-pressed=true]{background:var(--ink);color:var(--bg)}#cities :disabled{cursor:default;color:#b9aeb4}
+#rival{font-weight:900;font-size:20px;color:#ffd98a}
+#res .box{max-height:calc(100dvh - 32px);overflow:auto}#res h2{display:flex;gap:12px;align-items:baseline}#res #rk{font-size:inherit;line-height:inherit}#rs{font-variant-numeric:tabular-nums}#rv{font-weight:900}#rv.win{color:#ffd35c;font-size:20px}#res .box button{margin-top:10px}#res .box button:not(.main):not(.gold){background:#3a2a34}#res .box .gold{background:var(--gold);color:#1b1210}.lk{display:flex;justify-content:space-between;gap:16px;margin-top:14px}.lk a{color:var(--ink);font-size:14px;padding:8px 0}
+#title .two{display:flex;gap:8px}#title .two #gb{min-height:58px}
+#res .box #gp{background:none;padding:0;min-height:40px;margin-top:2px;text-align:left;font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:4px}#res .box #gp.win{color:#ffd35c;font-size:16px}
+#garage .gb{position:absolute;left:50%;bottom:var(--b);transform:translateX(-50%);width:min(440px,calc(100vw - 24px));background:rgba(18,12,18,.9);padding:16px 18px 18px;pointer-events:auto}#gbox>div{display:grid;grid-template-columns:1fr repeat(4,48px);gap:8px;align-items:center;margin-bottom:8px;font-weight:700;font-size:15px}#gbox button{width:48px;height:48px;min-height:0;padding:0;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}#gbox button[aria-pressed=true]{outline:3px solid var(--gold);outline-offset:2px}#gbox .none{background:linear-gradient(45deg,transparent 46%,#d8d0d4 47%,#d8d0d4 53%,transparent 54%)}#gbox :disabled{opacity:.28;cursor:default}#gnext{font-size:14px;margin:4px 0 10px}#garage .main{width:100%}
+#share{position:fixed;inset:0;z-index:8;background:rgba(14,9,14,.95);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px}#share img{max-width:min(88vw,420px);max-height:52dvh;width:auto}#share div{display:grid;gap:8px;width:min(88vw,360px)}#shmsg{min-height:1.5em;font-size:14px;text-align:center}#share button:not(.main){background:#3a2a34}#share :disabled{opacity:.5}
+@media(max-width:700px){#title{background:linear-gradient(0deg,rgba(14,8,16,.86) 22%,rgba(14,8,16,.55) 48%,transparent 74%)}#cities{grid-template-columns:repeat(4,1fr);width:100%}#cities button{padding:7px 8px}#cities strong{font-size:14px}#cities span{font-size:12px}#res .box dl{gap:1px 12px;margin-top:6px}#res .box dd{font-size:17px}}
+@media(max-height:460px){#share{flex-direction:row}#share img{max-height:88dvh}#cities button{min-height:46px;padding:4px 10px}#res .box dl{display:none}}
+:lang(km) #cities strong,:lang(km) #cities span,:lang(km) .lk a{line-height:1.6}
+#res .box #oc{display:flex;gap:8px}#oc button{flex:1;min-width:0;padding-left:6px;padding-right:6px}#oc:empty{display:none}
+@media(max-height:460px){#garage .gb{left:16px;top:12px;bottom:12px;transform:none;width:min(340px,50vw);overflow:auto;padding:12px 14px}#gbox>div{grid-template-columns:1fr repeat(4,40px);margin-bottom:4px}#gbox button{width:40px;height:40px}#res .box{width:min(640px,calc(100vw - 32px));display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;align-items:center;padding:12px 18px}#res .box>*{margin:0!important}#res .box .lk{grid-column:1/-1}#res .box button{min-height:44px}#res .box p:empty{display:none}}
 </style>
 </head>
 <body>
@@ -74,7 +86,9 @@ h1{font:700 clamp(40px,7.4vw,92px)/.95 Cinzel,"Times New Roman",serif;text-shado
   <img id="logo" alt="SAMURAI MOTORS">
   <h1>Shine Quest</h1>
   <p data-t="title_p"></p>
-  <button id="go" class="main" data-t="go"></button>
+  <p id="rival" hidden></p>
+  <div id="cities"></div>
+  <div class="two"><button id="go" class="main" data-t="go"></button><button id="gb" data-t="garage"></button></div>
   <div id="keys"><b>W A S D / <span data-t="k_arrow"></span></b><span data-t="k_move"></span><b data-t="k_space"></b><span data-t="k_drift"></span><b>Shift</b><span data-t="k_boost"></span><b>C / R</b><span data-t="k_cam"></span></div>
 </section>
 
@@ -97,15 +111,23 @@ h1{font:700 clamp(40px,7.4vw,92px)/.95 Cinzel,"Times New Roman",serif;text-shado
   <div id="wf"><button id="tu" data-t="w_view"></button><button id="tl" data-t="w_left"></button><div><span data-t="w_pct"></span><span id="wp">0%</span><i><b id="wb"></b></i></div><button id="tr" data-t="w_right"></button></div>
 </section>
 <section id="card" class="lay" hidden><div class="box"><h2 id="ct"></h2><div id="cp" class="big"></div><div id="cs" role="img"></div><p id="c1"></p><p id="c2"></p><button id="cb" class="main"></button></div></section>
-<section id="res" class="lay" hidden><div class="box"><h2 data-t="r_t"></h2><div id="rk"></div><dl><dt data-t="r_sales"></dt><dd id="r1"></dd><dt data-t="r_star"></dt><dd id="r2"></dd><dt data-t="r_hits"></dt><dd id="r3"></dd><dt data-t="r_score"></dt><dd id="r4"></dd></dl><p id="rb"></p><button id="ag" class="main" data-t="next_day"></button></div></section>
+<section id="res" class="lay" hidden><div class="box"><h2><span id="rc"></span> <span id="rk"></span></h2><div class="big" id="rs">0</div><p id="rv"></p><dl><dt data-t="r_star"></dt><dd id="r1"></dd><dt data-t="r_time"></dt><dd id="r2"></dd><dt data-t="k_drift"></dt><dd id="r3"></dd><dt data-t="r_safe"></dt><dd id="r4"></dd></dl><p id="rb"></p><button id="gp"></button><button id="sh" class="main" data-t="share"></button><button id="nx" class="gold" hidden></button><button id="ag" data-t="again"></button><div id="oc"></div><div class="lk"><a id="fol" target="_blank" rel="noopener" data-t="follow"></a><a id="bok" target="_blank" rel="noopener" data-t="book"></a></div></div></section>
+<section id="garage" class="lay" hidden><div class="gb"><div id="gbox"></div><p id="gnext"></p><button id="gx" class="main" data-t="g_ok"></button></div></section>
+<section id="share" role="dialog" aria-modal="true" data-ta="share" hidden><img id="shimg" alt=""><p id="shmsg" role="status"></p><div><button id="shfb" class="main" data-t="sh_fb"></button><button id="shsend" data-t="sh_send"></button><button id="shcopy" data-t="sh_copy"></button><button id="shx" data-t="close"></button></div></section>
 <div id="toast" role="status"></div>
 
 <script src="three.min.js"></script>
-<script src="i18n.js?v=4"></script>
-<script src="logo.js?v=4"></script>
-<script src="gfx.js?v=4"></script>
-<script src="models.js?v=4"></script>
-<script src="city.js?v=4"></script>
-<script src="game.js?v=4"></script>
+<script src="i18n.js?v=11"></script>
+<script src="logo.js?v=11"></script>
+<script src="stage.js?v=11"></script>
+<script src="net.js?v=11"></script>
+<script src="share.js?v=11"></script>
+<script src="gfx.js?v=11"></script>
+<script src="tex.js?v=11"></script>
+<script src="models.js?v=11"></script>
+<script src="city.js?v=11"></script>
+<script src="props.js?v=11"></script>
+<script src="garage.js?v=11"></script>
+<script src="game.js?v=11"></script>
 </body>
 </html>

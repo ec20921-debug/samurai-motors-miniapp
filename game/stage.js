@@ -1,0 +1,22 @@
+'use strict';
+// 走る場所。プノンペンから始まり、クリアすると次の国が開く
+const STAGES = {
+  pp: { sky: 0, kinds: ['shop', 'shop', 'col', 'col', 'deco'], fl: [2, 6.4], tree: 'palm', wires: 1, tuk: 1, neon: .3, pal: [0xe9dcbc, 0xe3c09e, 0xd99c90, 0xa4cbb9, 0xa3bfd0, 0xece6da, 0xc98068, 0xdcc07a, 0xe2bcc2, 0x8dbdb6, 0xf0ece2, 0xe6e0d2], signs: ['CAFE', 'HOTEL', 'PHARMACY', 'NOODLE', 'MART', 'BARBER', 'PHONE', 'TAILOR', 'BAKERY', 'GYM', 'TEA', 'RICE', 'FLOWERS', 'LAUNDRY', 'BOOKS', 'KITCHEN'] },
+  tk: { sky: 3, kinds: ['deco', 'deco', 'shop', 'tile'], fl: [3, 9], tree: 'sakura', wires: 1, neon: .75, pal: [0xd6d6d2, 0xc2c4c6, 0xe4e0d6, 0xb8aca0, 0x9aa4ac, 0xd9cfc0, 0xb0a8a4, 0xe8e8e6], signs: ['ラーメン', 'カフェ', '薬', '本', '寿司', '花', '居酒屋', 'ホテル', '喫茶', '理容', 'お茶', 'お米', '電気', '写真', '銭湯', '弁当'] },
+  pr: { sky: 1, kinds: ['col'], fl: [4, 6.2], tree: 'round', roof: 1, neon: 0, pal: [0xe8dcc4, 0xe2d6bf, 0xeae2d0, 0xdccfb6, 0xe6dccb, 0xd8ccb8], signs: ['CAFÉ', 'HÔTEL', 'PHARMACIE', 'BISTRO', 'MARCHÉ', 'COIFFEUR', 'FROMAGERIE', 'TAILLEUR', 'BOULANGERIE', 'CHOCOLAT', 'THÉ', 'VINS', 'FLEURS', 'PRESSING', 'LIBRAIRIE', 'CUISINE'] },
+  ny: { sky: 0, kinds: ['brick', 'brick', 'brick', 'shop'], fl: [4, 11], tree: 'round', escape: 1, taxi: 1, neon: .25, hi: 1, pal: [0xa4543e, 0x8f4a38, 0xb5694c, 0xc09070, 0x7c4636, 0xa87e62, 0xcab8a0], signs: ['DELI', 'HOTEL', 'PHARMACY', 'PIZZA', 'MARKET', 'BARBER', 'BAGELS', 'TAILOR', 'BAKERY', 'GYM', 'COFFEE', 'DINER', 'FLOWERS', 'LAUNDRY', 'BOOKS', 'GRILL'] },
+};
+const ORDER = Object.keys(STAGES), CLEAR = 5000, NJ = 3; // クリアに要る点数・1回の予約の数
+const QS = new URLSearchParams(location.search);
+// 友達からの挑戦（リンクに点数が入っている）
+const RIVAL = (() => { const n = parseInt(QS.get('s'), 10); return n > 0 && n <= 10000 ? n : 0; })();
+const Save = { // この端末だけに残す記録
+  mem: {}, ok: (() => { try { localStorage.setItem('sq2_t', '1'); return localStorage.getItem('sq2_t') === '1'; } catch (e) { return false; } })(), // 保存できない端末では、開いている間だけ覚える
+  get(k) { if (k in this.mem) return this.mem[k]; try { return localStorage.getItem('sq2_' + k); } catch (e) { return null; } }, set(k, v) { v = String(v); try { localStorage.setItem('sq2_' + k, v); delete this.mem[k]; } catch (e) { this.mem[k] = v; } },
+  best(c) { return +this.get('best_' + c) || 0; },
+  open(c) { const i = ORDER.indexOf(c); return i === 0 || this.get('open_' + c) === '1' || this.best(ORDER[i - 1]) >= CLEAR; },
+};
+const CITY = (() => { const c = QS.get('city'); if (!ORDER.includes(c)) return 'pp'; return RIVAL || Save.open(c) || (!Save.ok && QS.get('u') === '1') ? c : 'pp'; })(), STG = STAGES[CITY];
+const goCity = c => { const q = new URLSearchParams(); q.set('city', c); q.set('lang', LANG); q.set('src', Net.src()); if (!Save.ok) q.set('u', '1'); location.href = location.pathname + '?' + q; };
+// 点数（10,000点満点）：星5,000・早さ1,500・ドリフト2,500・無事故1,000
+function scoreOf(stars, early, drift, hits) { const p = { star: Math.round(stars.reduce((a, b) => a + b, 0) / stars.length * 1000), time: Math.min(1500, Math.round(early * 20)), drift: Math.min(2500, Math.round(drift * 12)), safe: Math.max(0, 1000 - hits * 250) }; p.all = p.star + p.time + p.drift + p.safe; return p; }

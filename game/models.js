@@ -11,7 +11,9 @@ function key(l, x) { // 行きすぎない、なめらかな曲線
 const sgp = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e);
 
 // f(u,v)→[x,y,z] の面をつくる。off は外側へのずらし
+let LQ = 1; // 形の細かさ（遠くや台数の多い車は粗くする）
 function surf(f, u0, u1, v0, v1, nu, nv, off = 0, center = [0, .7, 0], closed = false) {
+  if (LQ < 1) { nu = Math.max(1, Math.ceil(nu * LQ)); nv = Math.max(1, Math.ceil(nv * LQ)); }
   const P = [], I = [], uv = [];
   for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { P.push(...f(lerp(u0, u1, i / nu), lerp(v0, v1, j / nv))); uv.push(i / nu, j / nv); }
   const id = (i, j) => i * (nv + 1) + j;
@@ -30,23 +32,24 @@ let RB = [14, 28]; // 角の丸い箱の細かさ（遠くの物は粗くする�
 function rbox(w, h, d, e = .22) {
   return surf((u, v) => { const cu = Math.cos(u), su = Math.sin(u); return [sgp(cu, e) * sgp(Math.cos(v), e) * w / 2, sgp(su, e) * h / 2, sgp(cu, e) * sgp(Math.sin(v), e) * d / 2]; }, -Math.PI / 2, Math.PI / 2, 0, Math.PI * 2, ...RB, 0, [0, 0, 0], true);
 }
-const cyl = (r, h, n = 24, r2 = r) => new THREE.CylinderGeometry(r2, r, h, n);
+const cyl = (r, h, n = 24, r2 = r) => new THREE.CylinderGeometry(r2, r, h, LQ < 1 ? Math.max(8, Math.round(n * .45)) : n);
 const wheelX = (r, w) => { const g = new THREE.TorusGeometry(r - w * .42, w * .5, 10, 26); g.scale(1, 1, 1.05); g.rotateY(Math.PI / 2); return g; };
 
 const SPEC = {
   suv: { L: 4.7, W: 1.92, yb: .34, wr: .385, wz: 1.42, top: [[-1, .98], [-.9, 1.09], [-.2, 1.1], [.36, 1.09], [.8, 1.03], [.95, .95], [1, .9]], gz: [-2.2, 1.12], H: 1.72, gw: .84, prof: [[0, .1], [.1, .9], [.2, .98], [.48, 1.02], [.66, .95], [1, 0]], roof: [.09, .71], bp: [.24, .29, .50, .55], gr: [.40, .60], ly: .10 },
   sedan: { L: 4.72, W: 1.84, yb: .27, wr: .35, wz: 1.42, top: [[-1, .88], [-.9, .99], [-.5, .98], [.25, .93], [.75, .83], [.94, .74], [1, .7]], gz: [-1.92, 1.16], H: 1.43, gw: .83, prof: [[0, 0], [.28, .88], [.44, 1], [.6, .97], [1, 0]], roof: [.25, .66], bp: [.235, .275, .47, .51], gr: [.40, .50], ly: .085 },
+  van: { L: 4.85, W: 1.86, yb: .32, wr: .34, wz: 1.5, top: [[-1, 1], [-.9, 1.08], [.45, 1.08], [.8, 1.02], [.95, .92], [1, .86]], gz: [-2.32, 1.72], H: 1.96, gw: .86, prof: [[0, .3], [.03, .86], [.09, .98], [.3, 1], [.68, .98], [.78, .88], [1, 0]], roof: [.06, .76], bp: [.24, .29, .50, .55], gr: [.40, .56], ly: .10 },
   hatch: { L: 3.95, W: 1.72, yb: .28, wr: .32, wz: 1.22, top: [[-1, .9], [-.9, .99], [-.2, .99], [.4, .95], [.8, .87], [.95, .79], [1, .75]], gz: [-1.86, 1.14], H: 1.5, gw: .82, prof: [[0, .1], [.12, .88], [.26, .99], [.55, 1.01], [.7, .95], [1, 0]], roof: [.13, .71], bp: [.25, .3, .5, .55], gr: [.34, .48], ly: .09 },
 };
 // 断面（下の中央→横→上の中央）。横の張り出しと、折り目の線をここで決める
 const SX = [[0, 0], [.1, .88], [.15, .955], [.2, .972], [.36, .962], [.54, .984], [.62, 1], [.65, .988], [.76, .966], [.81, .945], [.86, .88], [1, 0]], SY = [[0, 0], [.1, 0], [.15, .045], [.2, .12], [.36, .38], [.54, .66], [.62, .765], [.65, .80], [.76, .93], [.81, .975], [.86, .995], [1, 1]];
 function mirrorX(g) { const o = g.clone(), p = o.attributes.position.array, n = o.attributes.normal.array, I = o.index.array; for (let i = 0; i < p.length; i += 3) { p[i] *= -1; n[i] *= -1; } for (let i = 0; i < I.length; i += 3) { const t = I[i]; I[i] = I[i + 1]; I[i + 1] = t; } return o; }
 function carWheel(r, w, B, M) { // 外側が +X。タイヤ・ホイール・ブレーキ
-  const lathe = (p, n = 34) => { const g = new THREE.LatheGeometry(p.map(q => new THREE.Vector2(q[0], q[1])), n); g.rotateZ(-Math.PI / 2); return g; }, h = w / 2, R = r * .75, K = C(0x0a0a0b), AL = C(0xc3c7cc);
+  const lathe = (p, n = LQ < 1 ? 14 : 34) => { const g = new THREE.LatheGeometry(p.map(q => new THREE.Vector2(q[0], q[1])), n); g.rotateZ(-Math.PI / 2); return g; }, h = w / 2, R = r * .75, K = C(0x0a0a0b), AL = C(0xc3c7cc);
   B.add(lathe([[R, -h], [r * .93, -h], [r, -h * .72], [r, h * .72], [r * .985, h * .86], [r * .93, h], [r * .84, h * 1.04], [R, h * .9]]), null, K);
   M.add(lathe([[R * .93, -h * .5], [R * .95, h * .5], [R, h * .86], [R * 1.03, h * .95], [R * 1.03, h * .8]]), null, AL);
   B.add(cyl(R * .95, .01, 28), M4(-h * .35, 0, 0, 0, 0, Math.PI / 2), C(0x050506)); M.add(cyl(R * .66, .02, 28), M4(-h * .1, 0, 0, 0, 0, Math.PI / 2), C(0x6a6c70)); B.add(rbox(.05, .16, .1), M4(0, R * .1, R * .56), C(0xa3161c));
-  for (let i = 0; i < 5; i++) for (const s of [1, -1]) { const g = new THREE.BoxGeometry(.03, R * .8, .042, 1, 3, 1), p = g.attributes.position; for (let k = 0; k < p.count; k++) { const y = p.getY(k) / (R * .8) + .5; p.setX(k, p.getX(k) - .02 * Math.sin(y * 3)); p.setZ(k, p.getZ(k) * (1.25 - .4 * y)); } g.computeVertexNormals(); M.add(g, M4(h * .74, 0, 0, i * Math.PI * .4).multiply(M4(0, R * .54, s * .045, s * .1)), AL); }
+  for (let i = 0; i < 5; i++) for (const s of [1, -1]) { const g = new THREE.BoxGeometry(.03, R * .8, .042, 1, LQ < 1 ? 1 : 3, 1), p = g.attributes.position; for (let k = 0; k < p.count; k++) { const y = p.getY(k) / (R * .8) + .5; p.setX(k, p.getX(k) - .02 * Math.sin(y * 3)); p.setZ(k, p.getZ(k) * (1.25 - .4 * y)); } g.computeVertexNormals(); M.add(g, M4(h * .74, 0, 0, i * Math.PI * .4).multiply(M4(0, R * .54, s * .045, s * .1)), AL); }
   M.add(cyl(R * .2, .05, 20, R * .15), M4(h * .74, 0, 0, 0, 0, -Math.PI / 2), AL); B.add(cyl(R * .1, .02, 14), M4(h * .74 + .028, 0, 0, 0, 0, -Math.PI / 2), K);
 }
 function carShape(k) {
@@ -112,8 +115,14 @@ function carShape(k) {
 function mergeG(l) { const g = new Geo(), w = new THREE.Color(1, 1, 1); l.forEach(x => g.add(x, null, w)); return g.build(); }
 const _shapes = {}; const shape = k => _shapes[k] || (_shapes[k] = carShape(k));
 
+// 路上に並ぶ車：車体（色を変えられる）と、それ以外を1つにまとめた軽い形
+function shapeLo(k) {
+  const o = RB; RB = [4, 6]; LQ = touch ? .32 : .4; const s = carShape(k); RB = o; LQ = 1; const g = new Geo(), put = x => { const a = x.attributes; for (const [t, b] of [[g.p, a.position], [g.n, a.normal], [g.u, a.uv], [g.c, a.color]]) for (let i = 0; i < b.array.length; i++) t.push(b.array[i]); };
+  put(s.dark); put(s.wheels); g.add(s.glass, null, C(0x10151b)); g.add(s.lamp, null, C(0xdfe6ec)); g.add(s.tail, null, C(0x8e1412)); return { q: s.q, paint: s.paint, rest: g.build() };
+}
 const MATS = {};
 function initMats() {
+  MATS.loRest = mat({ vertexColors: true, roughness: .24, metalness: .35, envMapIntensity: 1.1 });
   MATS.dark = mat({ vertexColors: true, roughness: .42, metalness: .1 }); MATS.metal = mat({ vertexColors: true, roughness: .22, metalness: .9, envMapIntensity: 1.5 });
   // ライトの中身：暗い器・光る線・丸いレンズ
   const lt = canvasTex(512, 160, (x, w, h) => { x.fillStyle = '#14161a'; x.fillRect(0, 0, w, h); x.fillStyle = '#2b2f36'; for (let i = 0; i < 9; i++) x.fillRect(i * 60, 0, 3, h); x.lineCap = 'round'; x.strokeStyle = '#fff'; x.lineWidth = 15; x.beginPath(); x.moveTo(14, h - 18); x.lineTo(w - 40, h - 20); x.lineTo(w - 16, 26); x.stroke(); for (const [cx, r] of [[150, 40], [280, 42], [400, 36]]) { const g = x.createRadialGradient(cx, 66, 3, cx, 66, r); g.addColorStop(0, '#fff'); g.addColorStop(.45, '#e8eef6'); g.addColorStop(.62, '#4a525e'); g.addColorStop(.85, '#a9b2bd'); g.addColorStop(1, '#14161a'); x.fillStyle = g; x.beginPath(); x.arc(cx, 66, r, 0, 7); x.fill(); } }); MATS.lampTex = lt;
@@ -128,7 +137,7 @@ function initMats() {
   MATS.tail = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, .05, .04) });
   MATS.brake = new THREE.MeshBasicMaterial({ color: new THREE.Color(7, .16, .1) });
   MATS.amber = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, .9, .08) });
-  MATS.vc = mat({ vertexColors: true, roughness: .45, metalness: .05 });
+  MATS.vc = mat({ vertexColors: true, roughness: .45, metalness: .05 }); GLOWS.push([MATS.headT, .3], [MATS.tailT, .4], [MATS.head, .25], [MATS.tail, .35], [MATS.amber, .4]);
 }
 const blobG = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), plateG = new THREE.PlaneGeometry(.44, .115);
 function dress(o, q, y = .012) { const b = new THREE.Mesh(blobG, MATS.blob); b.scale.set(q.W * 1.5, 1, q.L * 1.24); b.position.y = y; b.renderOrder = 1; o.add(b); }
@@ -153,7 +162,7 @@ class ClientCar {
     const bd = D(target.body ? 1 : 0, C(0x85786a)); bd.arch = 1; bd.phys = 1; Object.assign(bd.uniforms, archU(q));
     this.pm = mat({ color: C(color), roughness: .34, metalness: .45, clearcoat: 1, clearcoatRoughness: .03, side: THREE.DoubleSide, envMapIntensity: 1.15 }, bd);
     this.gm = mat({ color: C(0x07090d), roughness: .04, metalness: .55, envMapIntensity: 1.5 }, D(target.glass ? .95 : 0, C(target.body ? 0x8f8375 : 0x8f9396), target.gmin));
-    this.lm = mat({ map: MATS.lampTex, emissiveMap: MATS.lampTex, roughness: .04, metalness: .3, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: .9, envMapIntensity: 1.6 }, D(target.lamp ? 1 : 0, C(0xb08a2e)));
+    this.lm = mat({ map: MATS.lampTex, emissiveMap: MATS.lampTex, roughness: .04, metalness: .3, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: G.day.value ? .22 : .9, envMapIntensity: 1.6 }, D(target.lamp ? 1 : 0, C(0xb08a2e)));
     const add = (g, m) => { const k = new THREE.Mesh(g, m); k.castShadow = k.receiveShadow = true; this.o.add(k); return k; };
     this.paint = add(s.paint, this.pm); this.glass = add(s.glass, this.gm); this.lamp = add(s.lamp, this.lm); add(s.tail, MATS.tailT); this.dm = MATS.dark.clone(); this.mm = MATS.metal.clone(); for (const [a, b] of [[this.dm, MATS.dark], [this.mm, MATS.metal]]) { a.onBeforeCompile = b.onBeforeCompile; a.customProgramCacheKey = b.customProgramCacheKey; } add(s.dark, this.dm); add(s.wheels, this.mm); dress(this.o, q, .045); plates(this.o, q);
     this.hit = [this.paint, this.glass, this.lamp]; this.samples = [];
@@ -250,7 +259,7 @@ function samuraiBike(logo) {
   const fg = new Geo(); fg.add(surf((u, v) => { const t = lerp(-.25, Math.PI * .86, u), q = lerp(-1, 1, v); return [q * .13, Math.sin(t) * (.37 - .04 * q * q), Math.cos(t) * (.4 - .04 * q * q)]; }, 0, 1, 0, 1, 20, 8, 0, [0, 0, 0]), null, W); fr.add(fg.mesh(vm)); b.add(fr);
   const rear = []; for (const x of [.56, -.56]) { const w = wheel(C(0x1b2fd0), C(0xd01f2a)); w.position.set(x, .3, -.72); b.add(w); rear.push(w); }
   // 広告パネル
-  const pt = panelTex(logo), bt = panelTex(logo, true), pm = t => mat({ map: t, roughness: .35, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .32 });
+  const pt = panelTex(logo), bt = panelTex(logo, true), pm = t => { const m = mat({ map: t, roughness: .35, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .32 }); EMIT.push([m, .32, .03]); return m; };
   const side = new THREE.PlaneGeometry(1.94, 1.27); for (const x of [1, -1]) { const p = new THREE.Mesh(side, pm(pt)); p.position.set(x * .692, 1.525, -.7); p.rotation.y = x * Math.PI / 2; b.add(p); }
   const bk = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), pm(bt)); bk.position.set(0, 1.525, -1.772); bk.rotation.y = Math.PI; b.add(bk);
   // 窓・灯り
@@ -287,18 +296,20 @@ function tuktuk(col) {
 
 // 人：胴と頭（足は別に動かす）
 const SKIN = [0x8a5a3a, 0xa06d48, 0x74482e], HAIR = 0x15100e;
+const limb = (a, b, r1, r2, n = 8) => { const A = V(...a), B = V(...b), d = B.clone().sub(A), l = d.length(), g = new THREE.CylinderGeometry(r2, r1, l, n, 1); g.translate(0, l / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())); return g.translate(...a); };
+const TW = [[.84, .15], [.95, .158], [1.06, .15], [1.22, .178], [1.34, .195], [1.41, .165], [1.46, .06]], TD = [[.84, .1], [.95, .108], [1.06, .1], [1.22, .115], [1.34, .108], [1.41, .085], [1.46, .055]];
+const torso = (y0, y1, o = 0) => surf((u, v) => { const y = lerp(y0, y1, u), a = v * 6.2832; return [sgp(Math.cos(a), .85) * (key(TW, y) + o), y, sgp(Math.sin(a), .85) * (key(TD, y) + o)]; }, 0, 1, 0, 1, 7, 12, 0, [0, (y0 + y1) / 2, 0], true);
+function armGeo(g, x, c, sk, y = 1.385, X = .185) { const s = Math.sign(x); g.add(new THREE.SphereGeometry(.058, 8, 6), M4(s * X, y, 0), c); g.add(limb([s * X, y, 0], [s * (X + .045), y - .27, -.01], .056, .046), null, c); g.add(limb([s * (X + .045), y - .27, -.01], [s * (X + .055), y - .5, .05], .037, .027), null, sk); g.add(new THREE.SphereGeometry(.038, 6, 5), M4(s * (X + .056), y - .53, .055, 0, 0, 0, .8, 1.2, 1), sk); }
 function personGeo(sh, long, arms = true) {
-  const o = RB; RB = [6, 12]; const g = new Geo(), sk = C(pick(SKIN)), c = C(sh), h = C(HAIR);
-  g.add(rbox(.40, .52, .22, .6), M4(0, 1.16, 0), c); g.add(rbox(.32, .2, .2, .6), M4(0, .9, 0), C(0x23252c)); g.add(cyl(.05, .1, 8), M4(0, 1.45, 0), sk); g.add(new THREE.SphereGeometry(.105, 12, 10), M4(0, 1.59, .01, 0, 0, 0, 1, 1.18, 1.05), sk);
-  g.add(new THREE.SphereGeometry(.118, 12, 8, 0, 7, 0, 1.75), M4(0, 1.615, -.015, -.25), h); if (long) g.add(rbox(.2, .3, .08, .6), M4(0, 1.5, -.09), h);
-  if (arms) for (const x of [1, -1]) { g.add(rbox(.09, .32, .1, .6), M4(x * .235, 1.23, 0, 0, 0, x * .12), c); g.add(rbox(.07, .28, .075, .6), M4(x * .265, .98, .03, -.15), sk); }
-  RB = o; return g;
+  const g = new Geo(), sk = C(pick(SKIN)), c = C(sh), h = C(HAIR); g.add(torso(.93, 1.46), null, c); g.add(torso(.8, .97, .008), null, C(0x2a3040)); g.add(limb([0, 1.42, 0], [0, 1.53, .01], .05, .047), null, sk);
+  g.add(new THREE.SphereGeometry(.098, 12, 10), M4(0, 1.6, .012, 0, 0, 0, .9, 1.2, 1.02), sk); g.add(new THREE.SphereGeometry(.108, 12, 7, 0, 7, 0, 1.7), M4(0, 1.625, -.008, -.3, 0, 0, .94, 1.12, 1.06), h); if (long) g.add(new THREE.SphereGeometry(.1, 8, 7), M4(0, 1.51, -.055, 0, 0, 0, .95, 1.5, .55), h);
+  if (arms) for (const x of [1, -1]) armGeo(g, x, c, sk); return g;
 }
-function legGeo() { const o = RB; RB = [6, 10]; const g = new Geo(); g.add(rbox(.13, .8, .15, .6), M4(0, -.4, 0), C(0x23252c)); g.add(rbox(.11, .08, .26, .5), M4(0, -.82, .05), C(0xd8d4cc)); RB = o; return g.build(); }
+function legGeo() { const g = new Geo(), c = C(0x2a3040); g.add(limb([0, .02, 0], [0, -.42, .012], .083, .056), null, c); g.add(limb([0, -.42, .012], [0, -.8, -.01], .056, .043), null, c); g.add(new THREE.SphereGeometry(.058, 8, 5), M4(0, -.82, .04, 0, 0, 0, .8, .75, 1.95), C(0xd8d4cc)); return g.build(); }
 // お客さま：仕上がると両手を上げて喜ぶ
 function customer(i) {
   const o = new THREE.Group(), b = personGeo([0xd8dce4, 0xc8443a, 0x2f6b8a, 0xe0b04a, 0x5a3f7a][i % 5], i % 2, false).mesh(MATS.vc), L = legGeo(), arms = []; o.add(b); for (const x of [.09, -.09]) { const l = new THREE.Mesh(L, MATS.vc); l.position.set(x, .86, 0); l.castShadow = true; o.add(l); }
-  for (const x of [1, -1]) { const g = new Geo(); g.add(rbox(.09, .32, .1, .6), M4(0, -.13, 0), C([0xd8dce4, 0xc8443a, 0x2f6b8a, 0xe0b04a, 0x5a3f7a][i % 5])); g.add(rbox(.07, .28, .075, .6), M4(0, -.38, .01), C(0x8a5a3a)); const a = g.mesh(MATS.vc); a.position.set(x * .225, 1.36, 0); a.userData.x = x; o.add(a); arms.push(a); }
+  for (const x of [1, -1]) { const g = new Geo(); armGeo(g, x, C([0xd8dce4, 0xc8443a, 0x2f6b8a, 0xe0b04a, 0x5a3f7a][i % 5]), C(0x8a5a3a), 0, 0); const a = g.mesh(MATS.vc); a.position.set(x * .185, 1.385, 0); a.userData.x = x; o.add(a); arms.push(a); }
   dress(o, { W: .4, L: .5 }); o.userData = { arms, b }; return o;
 }
 // 屋台：台・傘・裸電球・腰かけ
