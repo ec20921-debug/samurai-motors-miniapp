@@ -6,7 +6,7 @@ const STAGES = {
   pr: { sky: 1, kinds: ['col'], fl: [4, 6.2], tree: 'round', roof: 1, neon: 0, pal: [0xe8dcc4, 0xe2d6bf, 0xeae2d0, 0xdccfb6, 0xe6dccb, 0xd8ccb8], signs: ['CAFÉ', 'HÔTEL', 'PHARMACIE', 'BISTRO', 'MARCHÉ', 'COIFFEUR', 'FROMAGERIE', 'TAILLEUR', 'BOULANGERIE', 'CHOCOLAT', 'THÉ', 'VINS', 'FLEURS', 'PRESSING', 'LIBRAIRIE', 'CUISINE'] },
   ny: { sky: 0, kinds: ['brick', 'brick', 'brick', 'shop'], fl: [4, 11], tree: 'round', escape: 1, taxi: 1, neon: .25, hi: 1, pal: [0xa4543e, 0x8f4a38, 0xb5694c, 0xc09070, 0x7c4636, 0xa87e62, 0xcab8a0], signs: ['DELI', 'HOTEL', 'PHARMACY', 'PIZZA', 'MARKET', 'BARBER', 'BAGELS', 'TAILOR', 'BAKERY', 'GYM', 'COFFEE', 'DINER', 'FLOWERS', 'LAUNDRY', 'BOOKS', 'GRILL'] },
 };
-const ORDER = Object.keys(STAGES), CLEAR = 5000, NJ = 3; // クリアに要る点数・1回の予約の数
+const ORDER = Object.keys(STAGES), CLEAR = 4500, NJ = 3; // クリアに要る点数・1回の予約の数
 const QS = new URLSearchParams(location.search);
 // 友達からの挑戦（リンクに点数が入っている）
 const RIVAL = (() => { const n = parseInt(QS.get('s'), 10); return n > 0 && n <= 10000 ? n : 0; })();
@@ -18,5 +18,5 @@ const Save = { // この端末だけに残す記録
 };
 const CITY = (() => { const c = QS.get('city'); if (!ORDER.includes(c)) return 'pp'; return RIVAL || Save.open(c) || (!Save.ok && QS.get('u') === '1') ? c : 'pp'; })(), STG = STAGES[CITY];
 const goCity = c => { const q = new URLSearchParams(); q.set('city', c); q.set('lang', LANG); q.set('src', Net.src()); if (!Save.ok) q.set('u', '1'); location.href = location.pathname + '?' + q; };
-// 点数（10,000点満点）：星5,000・早さ1,500・ドリフト2,500・無事故1,000
-function scoreOf(stars, early, drift, hits) { const p = { star: Math.round(stars.reduce((a, b) => a + b, 0) / stars.length * 1000), time: Math.min(1500, Math.round(early * 20)), drift: Math.min(2500, Math.round(drift * 12)), safe: Math.max(0, 1000 - hits * 250) }; p.all = p.star + p.time + p.drift + p.safe; return p; }
+// 点数（10,000点満点）：星2,500・仕上げ2,500・早さ1,500・ドリフト2,500・無事故1,000
+function scoreOf(stars, early, drift, hits, shine) { const av = a => a.reduce((x, y) => x + y, 0) / a.length, p = { star: Math.round(av(stars) * 500), shine: Math.round(av(shine) * 2500), time: Math.min(1500, Math.round(early * 20)), drift: Math.min(2500, Math.round(drift * 12)), safe: Math.max(0, 1000 - hits * 250) }; p.all = p.star + p.shine + p.time + p.drift + p.safe; return p; }
