@@ -24,7 +24,7 @@ const Move = {
     this.busy = true; $('trg').disabled = $('trx').disabled = true; clearTimeout(this.tm); await this.p; const r = await Net.call('sq_load', { p_code: v }, 8000), d = r && r.data; const end = k => { this.busy = false; $('trg').disabled = $('trx').disabled = false; this.say(k); };
     if (!r) return end('tr_n'); if (!d) return end('tr_x');
     clearTimeout(this.tm); for (const k of this.keys()) { delete Save.mem[k]; try { localStorage.removeItem('sq2_' + k); } catch (e) { } }
-    for (const k in d) if (this.re.test(k)) Save.set(k, d[k]); Save.set('code', r.code); Save.set('ver', r.ver); Save.set('take', '1'); Save.set('dirty', '1'); await this.push();
+    for (const k in d) if (this.re.test(k)) Save.set(k, d[k]); Save.set('code', r.code); Save.set('ver', r.ver); Save.set('take', '1'); Save.set('dirty', '1'); Save.set('seen', Date.now()); await this.push();
     if (!Save.ok) { end('tr_ok'); return this.done(); } // 保存できない端末は、読み直すと消えるので画面だけ直す
     this.say('tr_ok'); setTimeout(() => location.replace(location.pathname + '?lang=' + LANG + '&src=' + Net.src()), 1300);
   },

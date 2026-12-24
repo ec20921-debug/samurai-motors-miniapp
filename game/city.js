@@ -95,12 +95,12 @@ function buildCity(scene, logo, ground) {
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
     const c = V(i * S + 32, 0, j * S + 32), id = i + ',' + j;
     slab.box(c, 0, 0, .06, 0, 50, .12, 50, wht, 'xXzZY');
-    if (id === '2,2') { (CITY === 'pp' ? monument : CITY === 'ny' ? spire : lattice)(c); continue; }
-    if (id === '1,3') { ({ pp: market, tk: shrine, pr: arch, ny: screens })[CITY](c); continue; }
+    if (id === '2,2') { ({ pp: monument, sv: lions, sr: temple, hc: lotus, ny: spire }[CITY] || lattice)(c); continue; }
+    if (id === '1,3') { ({ pp: market, sv: cove, sr: stalls, hc: hall, tk: shrine, pr: arch, ny: screens })[CITY](c); continue; }
     if (id === '3,3') { park(c); continue; }
     const sp = spotAt[id];
     NORM.forEach((n, k) => row(c.clone().addScaledVector(n, H0), n, k < 2 ? 43.6 : 19.6, 12, sp === k ? (k < 2 ? 22 : 19.7) : 0));
-    const f = STG.roof ? 5 : rnd() < (STG.hi ? .95 : .5) ? Math.floor(rnd(6, 16) * (STG.hi ? 1.8 : 1)) : 4; building(c.clone().addScaledVector(NORM[0], 9.8), NORM[0], 19.6, 19.6, f, f > 5 ? 'tower' : 'deco', { plain: 1 });
+    const f = STG.low ? 3 : STG.roof ? 5 : rnd() < (STG.hi ? .95 : .5) ? Math.floor(rnd(6, 16) * (STG.hi ? 1.8 : 1)) : 4; building(c.clone().addScaledVector(NORM[0], 9.8), NORM[0], 19.6, 19.6, f, f > 5 ? 'tower' : 'deco', { plain: 1 });
     if (sp !== undefined) {
       const n = NORM[sp], p = c.clone().addScaledVector(n, H0 - 6); SPOTS.push({ id, n, car: p, stop: c.clone().addScaledVector(n, 32 - 4.4), yaw: Math.atan2(n.z, -n.x) });
       if (id === '2,0') continue; // 本社の敷地（shop.js で建てる）
@@ -120,13 +120,49 @@ function buildCity(scene, logo, ground) {
   for (let i = 0; i <= N; i++) { building(V(i * S, 0, -12), NORM[0], 20.4, 14, Math.floor(rnd(3, 8)), 'deco'); building(V(i * S, 0, EXT + 12), NORM[1], 20.4, 14, Math.floor(rnd(3, 8)), 'shop'); building(V(-12, 0, i * S), NORM[2], 20.4, 14, Math.floor(rnd(3, 8)), 'deco'); }
   slab.box(ID, 0, EXT / 2, .06, -32, EXT + 80, .12, 50, wht, 'ZY'); slab.box(ID, 0, EXT / 2, .06, EXT + 32, EXT + 80, .12, 50, wht, 'zY'); slab.box(ID, 0, -32, .06, EXT / 2, 50, .12, EXT + 16, wht, 'XY');
   // 川沿いの遊歩道
-  slab.box(ID, 0, EXT + 16, .06, EXT / 2, 18, .12, EXT + 40, wht, 'xXY'); { const P = B('plain', EXT + 24, 160); P.box(ID, 0, EXT + 24.6, .5, EXT / 2, .35, .9, EXT + 40, conc); for (let z = -10; z < EXT + 12; z += 5) P.box(ID, 0, EXT + 24.6, .75, z, .6, 1.4, .6, C(0xa89f90)); }
+  slab.box(ID, 0, EXT + (STG.sea ? 26 : 16), .06, EXT / 2, STG.sea ? 38 : 18, .12, EXT + 40, STG.sea ? wht : wht, 'xXY'); if (STG.sea) beach(); else { const P = B('plain', EXT + 24, 160); P.box(ID, 0, EXT + 24.6, .5, EXT / 2, .35, .9, EXT + 40, conc); for (let z = -10; z < EXT + 12; z += 5) P.box(ID, 0, EXT + 24.6, .75, z, .6, 1.4, .6, C(0xa89f90)); }
   for (let z = 2; z < EXT + 8; z += 6.4) { palms.push([V(EXT + 13.4 + rnd(-.4, .4), 0, z), rnd(.95, 1.25)]); palms.push([V(EXT + 16.4 + rnd(-.6, .6), 0, z + 2.4), rnd(.8, 1.3)]); palms.push([V(EXT + 19 + rnd(-.3, .3), 0, z + 4.6), rnd(.9, 1.35)]); bushes.push([V(EXT + 13, .3, z + 1.6), .7], [V(EXT + 13, .3, z + 4.8), .62]); }
   for (let z = 8; z < EXT; z += 16) { const F = B('plain', EXT + 23, z); F.box(ID, 0, EXT + 23, 4, z, .09, 8, .09, C(0xc8c8c8)); F.box(ID, 0, EXT + 22.1, 7.1, z, 1.7, 1.1, .03, C(pick([0xa8272b, 0xd9ab5e, 0x2a4f9a, 0xe6e6e6]))); }
   // 遠くの高層ビル（霞む）
-  for (let i = 0; i < 46; i++) { const a = rnd(Math.PI * .62, Math.PI * 1.9 + .3), r = rnd(255, 420), f = Math.floor(rnd(9, 38)); building(V(160 + Math.sin(a) * r, 0, 160 + Math.cos(a) * r), pick(NORM), rnd(16, 28), rnd(16, 28), STG.roof ? 5 : f, STG.roof ? 'col' : 'tower', { nocol: 1 }); }
+  for (let i = 0; i < 46; i++) { const a = rnd(Math.PI * .62, Math.PI * 1.9 + .3), r = rnd(255, 420), f = Math.floor(STG.low ? rnd(2, 5) : rnd(9, STG.sea ? 26 : 38)); building(V(160 + Math.sin(a) * r, 0, 160 + Math.cos(a) * r), pick(NORM), rnd(16, 28), rnd(16, 28), STG.roof ? 5 : f, STG.roof ? 'col' : 'tower', { nocol: 1 }); }
   for (let i = 0; i < 40; i++) { const z = rnd(-260, 580); B('plain', 560, z).box(ID, 0, 560 + rnd(60), rnd(2, 7), z, rnd(10, 40), rnd(6, 18), rnd(10, 40), dk); B('glow', 558, z).box(ID, 0, 554, rnd(2, 9), z, .5, .5, .7, new THREE.Color(3, 1.8, .7)); }
 
+  // シアヌークビル：砂浜・日よけ・舟・海
+  function beach() {
+    const cols = [0xe5483d, 0xf5c33b, 0x2f8fd0, 0xf4f0e6, 0x35a06a], P = z => B('plain', EXT + 28, z); for (let z = 4; z < EXT; z += 11) { const x = EXT + 27 + rnd(-2, 7), k = C(pick(cols)); P(z).add(cyl(.05, 2.5, 6), M4(x, 1.3, z), C(0xe8e0cc)); P(z).add(new THREE.ConeGeometry(1.75, .75, 10), M4(x, 2.6, z), k); for (const a of [-1, 1]) { P(z).box(V(x, 0, z), .2 * a, 0, .36, a * 1.1, 1.9, .12, .62, C(0xf4f0e6)); P(z).box(V(x, 0, z), .2 * a, .85, .6, a * 1.1, .5, .5, .62, k); } }
+    for (let z = 22; z < EXT; z += 58) { const x = EXT + 52 + rnd(6), k = C(pick(cols)); P(z).box(V(x, 0, z), .3, 0, .5, 0, 7, .9, 1.7, k); P(z).box(V(x, 0, z), .3, 0, 1, 0, 7.4, .16, 2, C(0xf4f0e6)); P(z).box(V(x, 0, z), .3, .4, 2.5, 0, 3, .12, 2, C(0xf4f0e6)); for (const a of [-1, 1]) P(z).box(V(x, 0, z), .3, .4 + a * 1.3, 1.7, 0, .1, 1.6, 1.6, C(0x9a6a40)); }
+    for (let z = -8; z < EXT + 10; z += 1) P(z).box(ID, 0, EXT + 45 + Math.sin(z * .21) * 1.1, .13, z, 1.1, .05, 1.05, C(0xf6fbfb), 'Y'); // 波打ちぎわ
+  }
+  // 金色のライオン2頭の広場（形は自作）
+  function lions(c) {
+    const P = B('plain', c.x, c.z), g = C(0xd9a22e), d = C(0xa8741c), w = C(0xe9e2d2), ball = (x, y, z, r, k = g, sx = 1, sy = 1, sz = 1) => P.add(new THREE.SphereGeometry(r, 14, 10), M4(c.x + x, y, c.z + z, 0, 0, 0, sx, sy, sz), k); for (let k = 0; k < 3; k++) P.add(cyl(15 - k * 2.6, .7, 28), M4(c.x, .35 + k * .7, c.z), k % 2 ? C(0xb9b2a4) : w); P.box(c, 0, 0, 3.6, 0, 12, 3.2, 7, w); P.box(c, 0, 0, 5.3, 0, 12.8, .4, 7.8, C(0xb9b2a4));
+    for (const a of [1, -1]) { const X = a * 2.9; ball(X, 7.9, -.9, 2, g, 1, 1.25, 1.35); ball(X, 9.6, .7, 1.75, g, 1, 1.3, .95); for (const e of [1, -1]) { P.add(limb([c.x + X + e * .95, 5.5, c.z + 2.1], [c.x + X + e * .8, 9.2, c.z + 1.4], .52, .6, 8), null, g); ball(X + e * .95, 5.8, 2.5, .62, g, 1, .6, 1.3); ball(X + e * 1.5, 6.4, -1, 1.15, g, .7, 1, 1.4); ball(X + e * .95, 13.3, .8, .42); ball(X + e * .55, 12.3, 2.55, .15, C(0x20160c)); } for (let q = 0; q < 14; q++) { const f = q / 14 * 6.283; ball(X + Math.sin(f) * 1.45, 11.7 + Math.cos(f) * 1.5, .75, .72, d); } ball(X, 11.8, 1.35, 1.35); ball(X, 11.35, 2.55, .72, g, 1, .8, 1); ball(X, 11.65, 3.2, .2, C(0x3a2410)); P.add(limb([c.x + X, 6.4, c.z - 3.2], [c.x + X + a * 1.2, 9.6, c.z - 4], .22, .16, 6), null, g); ball(X + a * 1.2, 9.8, -4, .5, d); }
+    for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; B('glow', c.x, c.z).box(c, 0, Math.sin(a) * 14, .8, Math.cos(a) * 14, .4, .14, .4, new THREE.Color(4, 2.6, 1)); if (k % 2) palms.push([V(c.x + Math.sin(a) * 19.5, 0, c.z + Math.cos(a) * 19.5), rnd(.9, 1.2)]); } addCol(c.x, c.z, 13, 13);
+  }
+  // 海の家：草ぶき屋根の小屋と色の日よけ
+  function cove(c) {
+    const P = B('plain', c.x, c.z), w = C(0x9a6a40), r = C(0xb59458); P.box(c, 0, 0, .15, 0, 42, .2, 42, C(0xe4cf9c), 'Y'); P.box(c, 0, 0, .5, 0, 15, .7, 15, w); for (const x of [-6.5, 0, 6.5]) for (const z of [-6.5, 6.5]) P.add(cyl(.2, 4.4, 8), M4(c.x + x, 2.8, c.z + z), w); for (let i = 0; i < 6; i++) P.add(new THREE.ConeGeometry(12.6 - i * 2, 2.1, 4), M4(c.x, 5.6 + i * .95, c.z, 0, Math.PI / 4), i % 2 ? r : C(0xa5854c)); B('glow', c.x, c.z).box(c, 0, 0, 4.6, 0, 13, .1, .1, new THREE.Color(4, 2.5, 1)); P.box(c, 0, 0, 1.6, 0, 7, 1.5, 2, C(0x6d4527)); addCol(c.x, c.z, 7.8, 7.8);
+    for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283, x = Math.sin(a) * 15, z = Math.cos(a) * 15; if (k % 2) { P.add(cyl(.06, 2.6, 6), M4(c.x + x, 1.4, c.z + z), C(0xe8e0cc)); P.add(new THREE.ConeGeometry(1.9, .8, 10), M4(c.x + x, 2.8, c.z + z), C([0xe5483d, 0xf5c33b, 0x2f8fd0][k % 3])); } else palms.push([V(c.x + x * 1.25, 0, c.z + z * 1.25), rnd(1, 1.3)]); }
+  }
+  // シェムリアップ：石の塔が5つ並ぶ寺院と、水ぎわ
+  function temple(c) {
+    const P = B('plain', c.x, c.z), a = C(0x9c8f78), b = C(0x857a66), e = C(0xb0a387); P.box(c, 0, 0, .16, 0, 44, .2, 44, C(0x3b5a2c), 'Y'); for (const x of [-1, 1]) P.box(c, 0, x * 13, .3, 17, 15, .1, 7, C(0x2f5f70), 'Y'); P.box(c, 0, 0, .5, 16, 4.4, .7, 11, e); for (const x of [-2.1, 2.1]) for (let z = 11; z < 22; z += 1.6) P.box(c, 0, x, 1.1, z, .3, .8, .3, a);
+    const T = [[30, 2.6], [22, 3], [14, 3.2]]; let y = .2; for (const [w, h] of T) { P.box(c, 0, 0, y + h / 2, -3, w, h, w * .8, b); P.box(c, 0, 0, y + h, -3, w + .8, .5, w * .8 + .8, e); for (let i = 0; i < w / 1.5; i++) for (const s of [1, -1]) P.box(c, 0, -w / 2 + .75 + i * 1.5, y + h * .5, -3 + s * (w * .4 + .06), .5, h * .7, .3, a); y += h + .2; }
+    const bud = (x, z, y0, k) => { let r = 2.1 * k, q = y0; P.box(c, 0, x, q + 1.6 * k, z, r * 1.9, 3.2 * k, r * 1.9, b); q += 3.2 * k; for (let i = 0; i < 8; i++) { const R = r * [1.06, 1.12, 1.08, .98, .84, .66, .46, .26][i]; P.add(cyl(R, .95 * k, 12, R * .9), M4(c.x + x, q + .48 * k, c.z + z), i % 2 ? a : b); for (let n = 0; n < 8 && i < 6; n++) { const f = n / 8 * 6.283; P.add(new THREE.ConeGeometry(.24 * k, .9 * k, 4), M4(c.x + x + Math.sin(f) * R, q + .8 * k, c.z + z + Math.cos(f) * R), e); } q += .92 * k; } P.add(new THREE.ConeGeometry(.3 * k, 1.8 * k, 8), M4(c.x + x, q + .8 * k, c.z + z), e); };
+    for (const x of [-1, 1]) for (const z of [-1, 1]) bud(x * 8.6, -3 + z * 6.4, 6, .95); bud(0, -3, y, 1.7); for (const x of [-1, 1]) B('glow', c.x, c.z).box(c, 0, x * 7, .5, 11, 8, .12, .2, new THREE.Color(4, 2.3, .9)); addCol(c.x, c.z - 3, 16, 13); addCol(c.x, c.z + 16, 2.6, 6); for (let k = 0; k < 10; k++) { const x = (k % 2 ? 1 : -1) * rnd(18, 21); palms.push([V(c.x + x, 0, c.z - 18 + k * 4), rnd(1.1, 1.5)]); }
+  }
+  // ホーチミン：つぼみの形の高い塔（途中に丸い張り出し）と、時計台のある市場
+  function lotus(c) {
+    const H = 118, n = 22, G2 = C(0x4f86a0), P = B('metal', c.x, c.z), rr = t => 9 * (1 - Math.pow(t, 2.6)) * (.82 + .3 * Math.sin(Math.PI * Math.min(1, t * 1.15))) + .5; for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n; P.add(cyl(rr(a), H / n, 20, rr(b)), M4(c.x, 5 + H * (a + b) / 2, c.z, 0, 0, 0, 1.15, 1, .85), i % 2 ? G2 : C(0x6fa6bc)); if (i % 3 === 0) B('glow', c.x, c.z).add(cyl(rr(a) + .08, .22, 20), M4(c.x, 5 + H * a, c.z, 0, 0, 0, 1.15, 1, .85), new THREE.Color(1.4, 2.6, 3.4)); }
+    P.add(cyl(6.4, 1.1, 24, 7.4), M4(c.x + 9.5, 86, c.z), C(0xd6dde2)); P.add(limb([c.x, 80, c.z], [c.x + 9, 85.6, c.z], 1.2, 2.2, 10), null, C(0xd6dde2)); P.add(limb([c.x, H + 4, c.z], [c.x, H + 17, c.z], .35, .06, 6), null, C(0xd6dde2)); const Q = B('plain', c.x, c.z); Q.box(c, 0, 0, 2.5, 0, 27, 5, 23, C(0xd9d2c2)); Q.box(c, 0, 0, 5.2, 0, 28, .5, 24, conc); for (const n of NORM) B('glow', c.x, c.z).box(c, Math.atan2(n.x, n.z), 0, 2.3, (n.x ? 13.5 : 11.5) + .05, 14, 2.6, .06, new THREE.Color(2.4, 1.8, .9)); addCol(c.x, c.z, 14, 12); for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; palms.push([V(c.x + Math.sin(a) * 20, 0, c.z + Math.cos(a) * 20), rnd(.85, 1.1)]); }
+  }
+  function hall(c) {
+    const P = B('plain', c.x, c.z), y = C(0xe6c98a), r = C(0xa5532f), w = C(0xf2ead6); P.box(c, 0, 0, 2.7, 0, 34, 5.4, 30, y); P.box(c, 0, 0, 5.7, 0, 35, .6, 31, w); for (let i = 0; i < 5; i++) P.box(c, 0, 0, 6.4 + i * .75, 0, 33 - i * 5.4, .8, 29 - i * 4.6, i % 2 ? r : C(0xb8623a)); for (const n of NORM) { const a = Math.atan2(n.x, n.z), D = n.x ? 17 : 15, at = (x, h, z, W, HH, d, k) => P.box(c, a, x, h, z, W, HH, d, k); at(0, 5.5, D + .6, 7, 11, 3.4, y); at(0, 11.3, D + .6, 7.8, .6, 4.2, w); at(0, 13, D + .6, 5, 3, 3, y); at(0, 14.9, D + .6, 5.8, .7, 3.8, r); at(0, 15.7, D + .6, 3.6, .9, 2.4, r); for (const e of [-1, 0, 1]) at(e * 2.1, 2.2, D + 2.32, 1.5, 3.8, .1, C(0x3a2c22)); const q = c.clone().addScaledVector(n, D + 2.4); P.add(cyl(1.15, .16, 20), M4(q.x, 9.2, q.z, n.z ? Math.PI / 2 : 0, 0, n.x ? Math.PI / 2 : 0), w); P.box(c, a, 0, 9.55, D + 2.5, .12, .8, .06, C(0x20160c)); P.box(c, a, .3, 9.2, D + 2.5, .65, .12, .06, C(0x20160c)); for (const e of [-1, 1]) for (let i = 0; i < 3; i++) { const k = pick([0, 1, 2, 5, 7]); B('store', c.x, c.z).box(c, a, e * (6 + i * 3), 1.9, D + .05, 2.6, 3.4, .06, wht, 'Z', () => [k / 8, 0, (k + 1) / 8, 0, (k + 1) / 8, 1, k / 8, 1]); } } addCol(c.x, c.z, 18.6, 16.8);
+  }
+  // 夜市：色の傘とちょうちん
+  function stalls(c) {
+    const P = B('plain', c.x, c.z), L = [0xe5483d, 0xf5c33b, 0x2f8fd0, 0xe88bb0, 0x35a06a, 0xf08a2c]; for (let i = -2; i < 3; i++) for (let j = -2; j < 3; j++) { const x = i * 6.4, z = j * 6.4; P.box(c, 0, x, .65, z, 3.4, 1.1, 1.7, C(0x7a4c2e)); for (let q = 0; q < 6; q++) P.box(c, 0, x - 1.35 + q * .54, 1.35, z, .42, .3, 1.2, C(L[(q + i + j + 8) % 6])); P.add(cyl(.06, 2.9, 6), M4(c.x + x, 1.6, c.z + z - 1), C(0xe8e0cc)); P.add(new THREE.ConeGeometry(2.6, 1, 8), M4(c.x + x, 3.4, c.z + z), C(L[(i * 2 + j + 12) % 6])); B('glow', c.x, c.z).add(new THREE.SphereGeometry(.26, 8, 6), M4(c.x + x + 2.6, 3, c.z + z), new THREE.Color(...[[5, 2.4, .7], [5, 1, .6], [4, 3.4, .8]][(i + j + 8) % 3])); } addCol(c.x, c.z, 14.8, 14.8); for (const a of [1, -1]) for (const b of [1, -1]) palms.push([V(c.x + a * 19, 0, c.z + b * 19), 1.2]);
+  }
   // 東京とパリ：鉄骨の塔（名前は出さない）
   function lattice(c) {
     const tk = CITY === 'tk', H = tk ? 74 : 82, P = B('metal', c.x, c.z), A = tk ? C(0xd8401e) : C(0x5f4a38), W = tk ? C(0xeeeeea) : A, n = 13, hw = t => (tk ? 10 : 12) * Math.pow(1 - t, 1.9) + .55, y = t => H * Math.pow(t, .92), K = [[1, 1], [1, -1], [-1, -1], [-1, 1]];

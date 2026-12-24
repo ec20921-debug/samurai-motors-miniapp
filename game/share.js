@@ -24,7 +24,7 @@ const Share = {
   },
   busy: 0,
   clip() { // 動画ができていれば、画像の代わりに見せる
-    const v = $('shvid'), on = !$('share').hidden && !!this.last && !!Clip.blob; $('shclip').hidden = v.hidden = !on; $('share').classList.toggle('clip', on); if (!on) { v.onerror = null; v.pause(); if (v.src) { v.removeAttribute('src'); v.load(); } return; } if (v.src !== Clip.u) { v.onerror = () => { v.hidden = true; $('share').classList.remove('clip'); }; /* 再生できない端末では画像に戻す。送るボタンは残す */ v.src = Clip.u; v.play().catch(() => { v.controls = true; }); } },
+    const v = $('shvid'), on = !$('share').hidden && !!this.last && !!Clip.blob, iab = /FBAN|FBAV|FB_IAB|Instagram/.test(navigator.userAgent); v.hidden = !on; $('shclip').hidden = !on || iab; $('shsend').hidden = on && !iab; /* 送るボタンは1つだけ。Facebook の中では動画を保存できないので画像 */ $('share').classList.toggle('clip', on); if (!on) { v.onerror = null; v.pause(); if (v.src) { v.removeAttribute('src'); v.load(); } return; } if (v.src !== Clip.u) { v.onerror = () => { v.hidden = true; $('share').classList.remove('clip'); }; /* 再生できない端末では画像に戻す。送るボタンは残す */ v.src = Clip.u; v.play().catch(() => { v.controls = true; }); } },
   async sendClip() { // 動画を送る。使えない端末では保存にする
     if (!Clip.blob) return; const m = Clip.blob.type, n = 'shine-quest.' + (m.includes('mp4') ? 'mp4' : 'webm'), d = { files: [new File([Clip.blob], n, { type: m })], text: this.text() + '\n' + this.link(this.last) }; Net.event('share_img');
     if (navigator.canShare && navigator.canShare(d)) { try { await navigator.share(d); return; } catch (e) { if (e.name === 'AbortError') return; } } if (/FBAN|FBAV|FB_IAB|Instagram/.test(navigator.userAgent)) { $('shmsg').textContent = T('sh_clipx'); return; } const a = document.createElement('a'); a.href = Clip.u; a.download = n; a.click();

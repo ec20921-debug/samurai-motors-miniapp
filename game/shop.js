@@ -1,16 +1,21 @@
 'use strict';
 // 自分の店：店長になる始まり・売上をためて店を育てる・店を自慢する（点数の勝負には影響しない）
-const GOODS = [['neon', 40], ['shelf', 80], ['sofa', 250], ['armor', 400]]; // 値段はゲームの中だけのドル
+const GOODS = [['neon', 40], ['shelf', 130], ['sofa', 240], ['armor', 380]]; // 届く累計売上。ゲームの中だけのドル
+const ROAD = [...GOODS, ['sv', 560], ['sr', 1000], ['hc', 1700], ['tk', 2600], ['ny', 3800], ['pr', 5200]]; // 貯めたり選んだりしない：洗うたびに累計が伸び、届くと自動で店が大きくなる
 const Shop = {
   ready: false, on: false, step: 0, sh: 0, shT: 0, look: null, lt: 0,
   cash() { return +Save.get('cash') || 0; }, own(k) { return Save.get('own_' + k) === '1'; }, n() { return GOODS.filter(g => this.own(g[0])).length; }, lv() { return this.n() + 1; }, bits() { return GOODS.reduce((a, g, i) => a + (this.own(g[0]) ? 1 << i : 0), 0); },
-  rate() { return 1 + this.n() * .1; }, can() { return GOODS.some(g => !this.own(g[0]) && g[1] <= this.cash()); },
-  earn(s) { const n = Math.round(s * this.rate()); Save.set('cash', this.cash() + n); Move.sync(); return n; },
+  isC(k) { return ORDER.includes(k); }, has(k) { return this.isC(k) ? Save.open(k) : this.own(k); }, shops() { return ORDER.filter(c => Save.open(c)).length; }, rate() { return 1 + this.n() * .1 + (this.shops() - 1) * .25; },
+  next() { return ROAD.find(r => !this.has(r[0])) || null; }, name(k) { return this.isC(k) ? T('br_next', { n: this.shops() + (this.has(k) ? 0 : 1), city: T('c_' + k) }) : T('s_' + k); }, title() { return T(['hc', 'tk', 'ny', 'pr'].some(c => Save.open(c)) ? 't_3' : this.shops() > 1 ? 't_2' : 't_1'); },
+  add(n) { const got = []; Save.set('cash', this.cash() + n); for (const [k, p] of ROAD) if (!this.has(k) && this.cash() >= p) { Save.set((this.isC(k) ? 'open_' : 'own_') + k, 1); if (this.g && this.g[k]) this.g[k].visible = true; got.push(k); } this.fresh = [...(this.fresh || []), ...got.filter(k => !this.isC(k))]; Move.sync(); return got; },
+  // 2店目からは、遊んでいない間も店が稼ぐ（1店につき1時間5$・8時間分まで）
+  idle() { const t = +Save.get('seen') || 0, h = Math.min(8, (Date.now() - t) / 36e5); return t && h >= .5 && this.shops() > 1 ? Math.round(h * 5 * (this.shops() - 1)) : 0; },
+  bar(el, from) { const r = this.next(), i = r ? ROAD.indexOf(r) : 0, a = i ? ROAD[i - 1][1] : 0, f = v => r ? Math.max(3, Math.min(100, (v - a) / (r[1] - a) * 100)) : 100; el.innerHTML = '<span></span><i><u></u></i>'; el.firstChild.textContent = r ? T('rd_next', { x: this.name(r[0]) }) + ' · ' + T('br_left', { n: Math.max(1, r[1] - this.cash()) }) : T('br_all'); const u = el.querySelector('u'); u.style.width = f(from === undefined ? this.cash() : from) + '%'; void u.offsetWidth; u.style.width = f(this.cash()) + '%'; },
+  earn(s) { const n = Math.round(s * this.rate()); this.got = this.add(n); return n; },
   build(q, scene, hq, logo) { // 本社（トゥールコック）。形は blender/shop.py、文字と床の模様はここ
     this.hq = hq; const o = this.o = new THREE.Group(), a = Math.atan2(hq.n.x, hq.n.z), S = Math.sin(a), K = Math.cos(a); o.position.copy(hq.car).addScaledVector(hq.n, -5.7).setY(.12); o.rotation.y = a; this.g = {};
     const led = (c, g, b, day) => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(c, c * g, c * b) }); if (day) GLOWS.push([m, day]); return m; }, M = { matte: mat({ vertexColors: true, roughness: .68 }), gloss: mat({ vertexColors: true, roughness: .2, envMapIntensity: .8 }), metal: mat({ vertexColors: true, roughness: .32, metalness: .75, envMapIntensity: 1.2 }), amber: mat({ vertexColors: true, roughness: .2, metalness: .5, envMapIntensity: 1.5 }), led: led(2.6, 1, .92), led2: led(3.8, 1, 1), warm: led(2.4, .95, .8, .5), shoji: led(1.5, .95, .82, .62), lantern: led(1.7, .93, .76, .62), room: led(.86, .955, .87), wall: led(.8, .97, .92), shut: mat({ vertexColors: true, roughness: .4, metalness: .5 }) };
     for (const k in q) { const [p, m] = k.includes('!') ? k.split('!') : ['', k], me = new THREE.Mesh(q[k], M[m]); me.position.set(...q[k].userData.at); me.castShadow = m === 'matte' || m === 'gloss' || m === 'metal' || m === 'shut'; me.receiveShadow = true; if (k === 'shut') this.shut = me; (p ? this.g[p] || (this.g[p] = new THREE.Group()) : o).add(me); }
-    if (this.own('hex')) { Save.set('own_hex', '0'); Save.set('cash', this.cash() + 150); } // なくした飾り（六角ライト）を持っていた人には、代金を戻す
     for (const k in this.g) { this.g[k].visible = this.own(k); o.add(this.g[k]); } if (this.g.armor) this.g.armor.position.x = .95; // ちょうちんに隠れない所へ
     const pl = (w, h, x, y, z, t, k = {}) => { const m = k.lit ? new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(k.lit, k.lit, k.lit), transparent: !!k.tp }) : mat({ map: t, roughness: k.r || .6, envMapIntensity: k.e || .5 }), e = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); if (k.lit) GLOWS.push([m, k.day || .55]); else e.receiveShadow = true; e.position.set(x, y, z); e.rotation.set(k.rx || 0, k.ry || 0, 0); o.add(e); return e; };
     const em = (x, X, Y, R) => { const s = logo.width || logo.naturalWidth, h = logo.height || logo.naturalHeight; x.save(); x.beginPath(); x.arc(X, Y, R, 0, 7); x.clip(); x.drawImage(logo, s * .14, 0, s * .72, h * .77, X - R, Y - R, R * 2, R * 2); x.restore(); x.strokeStyle = '#c9a052'; x.lineWidth = R * .05; x.beginPath(); x.arc(X, Y, R, 0, 7); x.stroke(); };
@@ -43,13 +48,14 @@ const Shop = {
   },
   reset() { clearTimeout(this.gt); for (const [k] of GOODS) this.g[k].visible = this.own(k); }, // 見た目を、持っている物どおりに戻す
   set(v) { this.sh = this.shT = v; }, at(x, y, z) { return this.o.localToWorld(V(x, y, z)); }, // sh: 0=閉 1=開
-  pose(P) { const v = this.done ? [-.35, 5.3, 0] : [-3.35, 10.7, .42], p = this.at(v[0], 0, v[1]); P.x = p.x; P.z = p.z; P.h = this.o.rotation.y + v[2]; /* 始まりは店の中、あとは店の前の左 */ P.sp = P.f = P.w = P.roll = P.steer = 0; },
+  pose(P) { const v = this.go ? [-.35 - this.lz * .12, 5.3 + this.lz, 0] : this.done ? [-.35, 5.3, 0] : [-3.35, 10.7, .42], p = this.at(v[0], 0, v[1]); P.x = p.x; P.z = p.z; P.h = this.o.rotation.y + v[2]; /* 始まりは店の中、あとは店の前の左 */ P.sp = P.f = P.w = P.roll = P.steer = 0; if (this.go && this.lz) P.sp = P.f = P.w = 6 + this.lz; },
   step3(dt, cam, spark) { // カメラとシャッター
     this.sh += clamp(this.shT - this.sh, -dt * .55, dt * .55); const e = this.sh * this.sh * (3 - 2 * this.sh); this.shut.scale.y = Math.max(.03, 1 - e); if (!this.on) return;
     const t = G.time.value, nar = cam.aspect < .8, near = this.look && (this.lt -= dt) > 0, q = near && { neon: [-.25, 1.9, .3], shelf: [1.55, 1.25, 1], sofa: [1.3, .8, 4.35], armor: [-.55, 1.3, 5.6] }[this.look], u = Math.sin(t * .28); let c, l, f;
     if (near) { c = this.look === 'shelf' ? [-1.45, 1.75, 4.9] : [this.look === 'armor' ? .5 : q[0] * .35 + u * .15, 1.65, Math.max(q[2] + 4.4, 7.4)]; l = [q[0], q[1] - (nar ? .75 : 0), q[2]]; f = 46; if (!nar) l[0] += 1.1; }
     else if (this.pic) { c = [.15, 1.8, 21.7]; l = [.05, 2.95, 8]; f = 114.6 * Math.atan(.36 / Math.min(1, cam.aspect)) / (nar ? 1.35 : 1); } // 自慢の写真：看板と店の中を大きく、隣の店は入れない
     else if (this.fr) { c = [u * .5 + .2, 1.7, 15.2]; l = [0, nar ? 2.75 : 2.9, 7]; f = nar ? 56 : 50; }
+    else if (this.go) { const z = Math.min(1, this.lt0 / 2.5); c = [.9, 1.5 - z * .45, 17.6 - z * 1.6]; l = [-.1, nar ? 1.9 + (1 - z) * .8 : 2.6, 8]; f = nar ? 54 - z * 4 : 48; }
     else if (this.done) { c = [u * .8, 1.6, 17]; l = [0, nar ? 2.7 : 3.5, 8]; f = nar ? 54 : 50; } // 店長になる始まり
     else { c = [u * .9 + .3, 1.65, 17.4]; l = [-.4, nar ? 2.5 : 3.9, 8]; f = nar ? 60 : 54; if (!nar && this.menu) { c[0] += 2; l[0] += 2.6; } } // 横長の画面は、枠を右・店を左に
     const C1 = this.at(...c), L1 = this.at(...l), k = this.cut ? 1 : 1 - Math.exp(-dt * 3.2); this.cut = 0; (this.cp = this.cp || V()).lerp(C1, k); (this.cl = this.cl || V()).lerp(L1, k); cam.position.copy(this.cp); cam.lookAt(this.cl); this.fov = f;
@@ -58,11 +64,11 @@ const Shop = {
   open(menu = true) { this.on = true; this.menu = menu; this.cut = 1; this.look = null; },
   close() { if (!this.ready) return; this.on = false; this.reset(); this.set(1); },
   draw() {
-    $('spl').textContent = 'Lv.' + this.lv(); $('spc').textContent = this.cash().toLocaleString('en-US') + '$'; const b = $('spg'); b.textContent = '';
-    for (const [k, p] of GOODS) { const o = document.createElement('button'), n = document.createElement('strong'), s = document.createElement('span'), has = this.own(k), c = this.cash(); n.textContent = T('s_' + k); s.textContent = has ? T('s_have') : c >= p ? p + '$' : T('s_need', { n: p - c }); o.append(n, s); o.className = has ? 'has' : c >= p ? 'can' : ''; o.onclick = () => has ? this.show(k) : c >= p ? this.buy(k, p) : (this.show(k, 1)); b.append(o); }
+    $('spl').textContent = this.title() + ' · ' + T('br_shops', { n: this.shops() }); $('spc').textContent = this.cash().toLocaleString('en-US') + '$'; this.bar($('spr')); const b = $('spg'); b.textContent = '';
+    for (const [k, p] of GOODS) { const o = document.createElement('button'), n = document.createElement('strong'), s = document.createElement('span'), has = this.own(k); n.textContent = T('s_' + k); s.textContent = has ? '✓' : p + '$'; o.append(n, s); o.className = has ? 'has' : ''; o.setAttribute('aria-label', T('s_' + k) + ' ' + (has ? T('s_have') : p + '$')); o.onclick = () => this.show(k, !has); b.append(o); }
   },
   show(k, ghost) { this.reset(); this.look = k; this.lt = 3.2; if (ghost) { this.g[k].visible = true; this.gt = setTimeout(() => this.g[k].visible = this.own(k), 2600); } }, // 買う前でも、少しの間だけ見られる
-  buy(k, p) { if (this.own(k) || this.cash() < p) return; Save.set('cash', this.cash() - p); Save.set('own_' + k, 1); Move.sync(); this.reset(); this.look = k; this.lt = 3.6; this.fx && this.fx(k); this.draw(); },
+  reveal() { const k = (this.fresh || []).shift(); $('shop').classList.toggle('rv', !!k && this.on); if (!k || !this.on) return; this.look = k; this.lt = 2.6; this.fx && this.fx(k); this.rt = setTimeout(() => this.reveal(), 2700); }, // 新しく届いた物を、1つずつ寄って見せる
   // ── 友達の店を見せる（保存はしない）
   friend(done) { this.fr = done; this.open(false); GOODS.forEach(([k], i) => this.g[k].visible = !!(FSHOP >> i & 1)); $('frt').textContent = T('fr_t', { n: 1 + GOODS.filter((g, i) => FSHOP >> i & 1).length }); show2('fr', true); $('frb').focus({ preventScroll: true }); },
   friendEnd() { const d = this.fr; if (!d) return; this.fr = null; show2('fr', false); this.close(); d(); },
@@ -70,7 +76,14 @@ const Shop = {
   want() { return this.ready && !RIVAL && Save.get('boss') !== '1' && QS.get('intro') !== '0' && QS.get('u') !== '1'; },
   intro(done) { this.done = done; this.step = 0; this.open(false); this.set(0); show2('boss', true); this.say(); },
   say() { const s = this.step + 1; $('bst').textContent = T('b' + s + 't'); $('bsp').textContent = T('b' + s); $('bsb').textContent = T('b' + s + 'b'); const x = $('bsx'); x.className = ''; void x.offsetWidth; x.className = 'in'; $('bsb').focus({ preventScroll: true }); },
-  tap() { if (this.step === 0) { this.shT = 1; Snd.start(); this.roll && this.roll(); } if (this.step === 1) Snd.ding([1319, 1568, 1319, 1568, 1319, 1568]); clearTimeout(this.tm); if (++this.step > 2) return this.end(); this.say(); this.tm = setTimeout(() => this.on && this.done && this.tap(), this.step === 1 ? 3200 : 2800); }, // 2つ目からは自動で進む（押せば早く進む）
+  tap() { this.end(); }, // 読むのは1枚だけ。押すとすぐシャッターが開いて出発
+  // ── 出発：シャッターが開く → 3・2・1・GO → 店から飛び出す。画面を押すと飛ばせる
+  launch(done) { if (!this.ready || QS.get('intro') === '0') return done(); this.go = done; this.lt0 = 0; this.cn = 0; this.lz = 0; this.open(false); this.set(0); this.shT = 1; this.roll && this.roll(); $('cd').textContent = ''; show2('cd', true); },
+  launchEnd() { const d = this.go; if (!d) return; this.go = null; this.lz = 0; show2('cd', false); this.close(); d(); },
+  count(dt) {
+    const t = this.lt0 += dt, k = t < .55 ? 0 : t < 1.2 ? 1 : t < 1.85 ? 2 : t < 2.5 ? 3 : 4; if (k !== this.cn) { this.cn = k; const c = $('cd'); c.innerHTML = ''; const b = document.createElement('b'); b.textContent = ['', '3', '2', '1', 'GO!'][k]; if (k === 4) b.className = 'go'; c.append(b); this.beep && this.beep(k); }
+    if (t > 2.5) this.lz = 7.5 * (t - 2.5) * (t - 2.5); if (t > 3.55) this.launchEnd();
+  },
   end() { clearTimeout(this.tm); Save.set('boss', 1); show2('boss', false); this.close(); const d = this.done; this.done = null; if (d) d(); },
 };
 const show2 = (id, v) => { $(id).hidden = !v; };

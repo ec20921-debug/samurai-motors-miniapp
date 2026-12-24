@@ -92,7 +92,7 @@ function mat(par, opt = {}) {
       vec2 p=vW.xz,g=gr(p);vec2 d=abs(g);bool slab=vW.y>.05;gRef=0.;gWet=0.;vec3 c;
       vec4 n1=texture2D(tN,p*.0137),n2=texture2D(tN,p*.093),n3=texture2D(tN,p*.61);
       float big=n1.r,mid=n2.r,fine=n3.g,dry=1.-.93*dy;
-      if(p.x>345.){c=mix(vec3(.012,.02,.035),vec3(.02,.10,.13),dy);gRef=.9;gWet=2.;}
+      if(p.x>${STG.sea ? '365.+sin(p.y*.21)*1.1' : '345.'}){c=mix(vec3(.012,.02,.035),${STG.sea ? 'mix(vec3(.05,.42,.42),vec3(.01,.17,.26),smoothstep(365.,420.,p.x))' : 'vec3(.02,.10,.13)'},dy);gRef=${STG.sea ? '.55' : '.9'};gWet=2.;}${STG.sea ? 'else if(p.x>332.){c=mix(vec3(.62,.47,.27),vec3(.5,.37,.2),n2.r)*(.8+.3*fine)*mix(.35,1.,dy)*(1.-.3*smoothstep(359.,365.,p.x));gRef=.02;}' : ''}
       else if(!slab){
         c=vec3(.042,.042,.049)*mix(1.,1.55,dy)*(.62+.42*mid+.30*n1.b+.42*(fine-.35));
         c*=1.-.30*smoothstep(.58,.72,texture2D(tN,p*.031+.37).r);

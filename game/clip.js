@@ -36,7 +36,7 @@ const Clip = {
   draw(cv, st, W) {
     const N = '900 $px "Zen Kaku Gothic New",Arial'; this.bg(cv); this.head();
     if (this.k === 'drift') { this.text(String(Math.round(st.drift)), 960, 150, N, '#ffd27a'); this.text('DRIFT' + (st.combo > 1 ? '  ×' + st.combo : ''), 1030, 56, N); }
-    else if (this.k === 'shine' && W.t > .25) this.text(W.g, 1010, 230, N, W.g === 'S' ? '#ffd27a' : '#fff');
+    else if (this.k === 'shine' && W.t > .25) this.text(T('g_done'), 1010, 110, N, '#ffd27a');
   },
   finish(n, city) { try { this.last(n, city); } catch (e) { this.drop(); } },
   last(n, city) { // 点数の絵を足して、1本にして閉じる
