@@ -63,7 +63,7 @@ async function boot() {
   const hemi = new THREE.HemisphereLight(new THREE.Color(.50, .44, .78), new THREE.Color(.22, .13, .14), .55); scene.add(hemi); const rain = makeRain(touch ? 500 : 1100); scene.add(rain);
   const sun = new THREE.DirectionalLight(new THREE.Color(1, .50, .30), 2.1); sun.castShadow = true; sun.shadow.mapSize.setScalar(touch ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 260 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .05; scene.add(sun, sun.target);
   await bar(26, 'ld2'); initMats(); const ground = mat({ roughness: 1, envMapIntensity: .7 }, { kind: 'ground' }), city = buildCity(scene, logo, ground);
-  await bar(62, 'ld3'); let q3 = null; const qs = Mesh3.load('shop.bin?v=17').catch(() => new Promise(r => setTimeout(r, 3000)).then(() => Mesh3.load('shop.bin?v=17'))).catch(e => { console.warn('shop.bin', e); return null; }); /* 1回だけ読み直す */ try { q3 = await Mesh3.load('bike.bin?v=17'); } catch (e) { console.warn('bike.bin', e); } const bike = q3 ? samuraiBike3(q3, logo) : samuraiBike(logo); /* 読めない時は前の形で動かす */ scene.add(bike); Garage.init(bike);
+  await bar(62, 'ld3'); let q3 = null; const qs = Mesh3.load('shop.bin?v=18').catch(() => new Promise(r => setTimeout(r, 3000)).then(() => Mesh3.load('shop.bin?v=18'))).catch(e => { console.warn('shop.bin', e); return null; }); /* 1回だけ読み直す */ try { q3 = await Mesh3.load('bike.bin?v=18'); } catch (e) { console.warn('bike.bin', e); } const bike = q3 ? samuraiBike3(q3, logo) : samuraiBike(logo); /* 読めない時は前の形で動かす */ scene.add(bike); Garage.init(bike);
   const post = new Post(r, scene, !touch); post.hidden.push(...city.hide, rain);
 
   let late = null; // 遅れて届いた店
