@@ -23,11 +23,17 @@ const Share = {
     return new Promise(ok => c.toBlob(ok, 'image/jpeg', .9));
   },
   busy: 0,
+  clip() { // 動画ができていれば、画像の代わりに見せる
+    const v = $('shvid'), on = !$('share').hidden && !!this.last && !!Clip.blob; $('shclip').hidden = v.hidden = !on; $('share').classList.toggle('clip', on); if (!on) { v.onerror = null; v.pause(); if (v.src) { v.removeAttribute('src'); v.load(); } return; } if (v.src !== Clip.u) { v.onerror = () => { v.hidden = true; $('share').classList.remove('clip'); }; /* 再生できない端末では画像に戻す。送るボタンは残す */ v.src = Clip.u; v.play().catch(() => { v.controls = true; }); } },
+  async sendClip() { // 動画を送る。使えない端末では保存にする
+    if (!Clip.blob) return; const m = Clip.blob.type, n = 'shine-quest.' + (m.includes('mp4') ? 'mp4' : 'webm'), d = { files: [new File([Clip.blob], n, { type: m })], text: this.text() + '\n' + this.link(this.last) }; Net.event('share_img');
+    if (navigator.canShare && navigator.canShare(d)) { try { await navigator.share(d); return; } catch (e) { if (e.name === 'AbortError') return; } } if (/FBAN|FBAV|FB_IAB|Instagram/.test(navigator.userAgent)) { $('shmsg').textContent = T('sh_clipx'); return; } const a = document.createElement('a'); a.href = Clip.u; a.download = n; a.click();
+  },
   async open(n, rank) {
-    if (!$('share').hidden) return; const id = ++this.busy; this.last = n; this.blob = null; $('shimg').hidden = true; $('shmsg').textContent = ''; $('share').hidden = false; $('res').inert = $('shop').inert = true; $('shsend').disabled = true; $('shfb').focus(); Net.event('share_open');
+    if (!$('share').hidden) return; const id = ++this.busy; this.last = n; this.blob = null; $('shimg').hidden = true; $('shmsg').textContent = ''; $('share').hidden = false; this.clip(); $('res').inert = $('shop').inert = true; $('shsend').disabled = true; $('shfb').focus(); Net.event('share_open');
     try { const bl = await this.card(n, rank); if (id !== this.busy || $('share').hidden) return; if (!bl) throw 0; this.blob = bl; if (this.u) URL.revokeObjectURL(this.u); $('shimg').src = this.u = URL.createObjectURL(bl); $('shimg').hidden = false; $('shsend').disabled = false; } catch (e) { if (id === this.busy) $('shmsg').textContent = this.link(n); } // 画像を作れない時はリンクを見せる
   },
-  close() { this.busy++; $('share').hidden = true; $('res').inert = $('shop').inert = false; $(this.last ? 'sh' : 'sps').focus(); },
+  close() { this.busy++; $('share').hidden = true; this.clip(); $('res').inert = $('shop').inert = false; $(this.last ? 'sh' : 'sps').focus(); },
   text() { return !this.last ? T('s_text', { n: Shop.lv() }) : T('sh_text', { n: this.last.toLocaleString('en-US'), city: T('c_' + CITY) }); },
   fb() { Net.event('share_fb'); window.open('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(this.link(this.last)), '_blank', 'noopener'); },
   async send() { // 画像を送る。使えない端末では保存にする

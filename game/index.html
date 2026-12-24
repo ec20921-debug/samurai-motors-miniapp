@@ -68,9 +68,9 @@ h1{font:700 clamp(40px,7.4vw,92px)/.95 Cinzel,"Times New Roman",serif;text-shado
 #title .two{display:flex;gap:8px}#title .two #gb{min-height:58px}
 #res .box #gp{background:none;padding:0;min-height:40px;margin-top:2px;text-align:left;font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:4px}#res .box #gp.win{color:#ffd35c;font-size:16px}
 #garage .gb{position:absolute;left:50%;bottom:var(--b);transform:translateX(-50%);width:min(440px,calc(100vw - 24px));background:rgba(18,12,18,.9);padding:16px 18px 18px;pointer-events:auto}#gbox>div{display:grid;grid-template-columns:1fr repeat(4,48px);gap:8px;align-items:center;margin-bottom:8px;font-weight:700;font-size:15px}#gbox button{width:48px;height:48px;min-height:0;padding:0;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}#gbox button[aria-pressed=true]{outline:3px solid var(--gold);outline-offset:2px}#gbox .none{background:linear-gradient(45deg,transparent 46%,#d8d0d4 47%,#d8d0d4 53%,transparent 54%)}#gbox :disabled{opacity:.28;cursor:default}#gnext{font-size:14px;margin:4px 0 10px}#garage .main{width:100%}
-#share{position:fixed;inset:0;z-index:8;background:rgba(14,9,14,.95);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px}#share img{max-width:min(88vw,420px);max-height:52vh;max-height:52dvh;width:auto}#share div{display:grid;gap:8px;width:min(88vw,360px)}#shmsg{min-height:1.5em;font-size:14px;text-align:center}#share button:not(.main){background:#3a2a34}#share :disabled{opacity:.5}
+#share{position:fixed;inset:0;z-index:8;background:rgba(14,9,14,.95);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px}#share.clip img{display:none}#share video{max-width:min(88vw,420px);max-height:44vh;max-height:44dvh;border-radius:10px}#share [hidden]{display:none}#share img{max-width:min(88vw,420px);max-height:52vh;max-height:52dvh;width:auto}#share div{display:grid;gap:8px;width:min(88vw,360px)}#shmsg{min-height:1.5em;font-size:14px;text-align:center}#share button:not(.main){background:#3a2a34}#share :disabled{opacity:.5}
 @media(max-width:700px){#title{background:linear-gradient(0deg,rgba(14,8,16,.86) 22%,rgba(14,8,16,.55) 48%,transparent 74%)}#cities{grid-template-columns:repeat(4,1fr);width:100%}#cities button{padding:7px 8px}#cities strong{font-size:14px}#cities span{font-size:12px}#res .box dl{gap:1px 12px;margin-top:6px}#res .box dd{font-size:17px}}
-@media(max-height:460px){#share{flex-direction:row}#share img{max-height:88vh;max-height:88dvh}#cities button{min-height:46px;padding:4px 10px}#res .box dl{display:none}}
+@media(max-height:640px) and (min-height:461px){#share video{max-height:30vh;max-height:30dvh}#share.clip{gap:4px;padding:8px}#share.clip div{gap:6px}#share.clip button{min-height:44px;padding-top:6px;padding-bottom:6px}}@media(max-height:460px){#share{flex-direction:row}#share img,#share video{max-height:88vh;max-height:88dvh}#cities button{min-height:46px;padding:4px 10px}#res .box dl{display:none}}
 @media(max-width:700px){:lang(ja) #cities button{padding:7px 4px 7px 6px}:lang(ja) #cities strong{font-size:12px}:lang(ja) #cities span{font-size:10.5px}}
 :lang(km) #cities strong,:lang(km) #cities span,:lang(km) .lk a{line-height:1.6}
 #res .box #oc{display:flex;gap:8px}#oc button{flex:1;min-width:0;padding-left:6px;padding-right:6px}#oc:empty{display:none}
@@ -151,7 +151,7 @@ h1{font:700 clamp(40px,7.4vw,92px)/.95 Cinzel,"Times New Roman",serif;text-shado
 <section id="fr" class="lay" hidden><h2 id="frt"></h2><button id="frb" class="main" data-t="fr_b"></button></section>
 <section id="boss" class="lay" hidden><button id="bsk" data-t="skip"></button><div id="bsx" role="dialog" aria-labelledby="bst" aria-describedby="bsp"><h2 id="bst"></h2><p id="bsp"></p><button id="bsb" class="main"></button></div></section>
 <section id="garage" class="lay" hidden><div class="gb"><div id="gbox"></div><p id="gnext"></p><button id="gx" class="main" data-t="g_ok"></button></div></section>
-<section id="share" role="dialog" aria-modal="true" data-ta="share" hidden><img id="shimg" alt=""><p id="shmsg" role="status"></p><div><button id="shfb" class="main" data-t="sh_fb"></button><button id="shsend" data-t="sh_send"></button><button id="shcopy" data-t="sh_copy"></button><button id="shx" data-t="close"></button></div></section>
+<section id="share" role="dialog" aria-modal="true" data-ta="share" hidden><img id="shimg" alt=""><video id="shvid" muted loop playsinline hidden></video><p id="shmsg" role="status"></p><div><button id="shfb" class="main" data-t="sh_fb"></button><button id="shclip" data-t="sh_clip" hidden></button><button id="shsend" data-t="sh_send"></button><button id="shcopy" data-t="sh_copy"></button><button id="shx" data-t="close"></button></div></section>
 <section id="rank" role="dialog" aria-modal="true" aria-labelledby="rkt" hidden><h2 id="rkt"></h2><ol id="rkl"></ol><p id="rkn" role="status"></p><button id="rkx" class="main" data-t="close"></button></section>
 <section id="stopm" role="dialog" aria-modal="true" aria-labelledby="hwt" hidden><h2 id="hwt"></h2>
 
@@ -159,22 +159,23 @@ h1{font:700 clamp(40px,7.4vw,92px)/.95 Cinzel,"Times New Roman",serif;text-shado
 <div id="toast" role="status"></div>
 
 <script src="three.min.js"></script>
-<script src="i18n.js?v=16"></script>
-<script src="logo.js?v=16"></script>
-<script src="stage.js?v=16"></script>
-<script src="net.js?v=16"></script>
-<script src="rank.js?v=16"></script>
-<script src="save.js?v=16"></script>
-<script src="quiz.js?v=16"></script>
-<script src="share.js?v=16"></script>
-<script src="gfx.js?v=16"></script>
-<script src="tex.js?v=16"></script>
-<script src="models.js?v=16"></script>
-<script src="mesh.js?v=16"></script>
-<script src="city.js?v=16"></script>
-<script src="props.js?v=16"></script>
-<script src="garage.js?v=16"></script>
-<script src="shop.js?v=16"></script>
-<script src="game.js?v=16"></script>
+<script src="i18n.js?v=17"></script>
+<script src="logo.js?v=17"></script>
+<script src="stage.js?v=17"></script>
+<script src="net.js?v=17"></script>
+<script src="rank.js?v=17"></script>
+<script src="save.js?v=17"></script>
+<script src="quiz.js?v=17"></script>
+<script src="share.js?v=17"></script>
+<script src="clip.js?v=17"></script>
+<script src="gfx.js?v=17"></script>
+<script src="tex.js?v=17"></script>
+<script src="models.js?v=17"></script>
+<script src="mesh.js?v=17"></script>
+<script src="city.js?v=17"></script>
+<script src="props.js?v=17"></script>
+<script src="garage.js?v=17"></script>
+<script src="shop.js?v=17"></script>
+<script src="game.js?v=17"></script>
 </body>
 </html>
