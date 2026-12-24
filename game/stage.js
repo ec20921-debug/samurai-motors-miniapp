@@ -9,6 +9,7 @@ const STAGES = {
 const ORDER = Object.keys(STAGES), CLEAR = 4500, NJ = 3; // クリアに要る点数・1回の予約の数
 const QS = new URLSearchParams(location.search);
 // 友達からの挑戦（リンクに点数が入っている）
+const FSHOP = /^([0-9]|1[0-5])$/.test(QS.get('shop') || '') ? +QS.get('shop') : -1; // 友達の店の飾り（番号）。無ければ -1
 const RIVAL = (() => { const n = parseInt(QS.get('s'), 10); return n > 0 && n <= 10000 ? n : 0; })();
 const Save = { // この端末だけに残す記録
   mem: {}, ok: (() => { try { localStorage.setItem('sq2_t', '1'); return localStorage.getItem('sq2_t') === '1'; } catch (e) { return false; } })(), // 保存できない端末では、開いている間だけ覚える
@@ -20,3 +21,12 @@ const CITY = (() => { const c = QS.get('city'); if (!ORDER.includes(c)) return '
 const goCity = c => { const q = new URLSearchParams(); q.set('city', c); q.set('lang', LANG); q.set('src', Net.src()); if (!Save.ok) q.set('u', '1'); location.href = location.pathname + '?' + q; };
 // 点数（10,000点満点）：星2,500・仕上げ2,500・早さ1,500・ドリフト2,500・無事故1,000
 function scoreOf(stars, early, drift, hits, shine) { const av = a => a.reduce((x, y) => x + y, 0) / a.length, p = { star: Math.round(av(stars) * 500), shine: Math.round(av(shine) * 2500), time: Math.min(1500, Math.round(early * 20)), drift: Math.min(2500, Math.round(drift * 12)), safe: Math.max(0, 1000 - hits * 250) }; p.all = p.star + p.shine + p.time + p.drift + p.safe; return p; }
+
+// 毎日の区切り（プノンペンの日付）と、続けて来た日数
+const Daily = {
+  key(d = 0, k) { return new Date((k ? Date.parse(k) : Date.now() + 7 * 36e5) - d * 864e5).toISOString().slice(0, 10); },
+  rnd() { let s = 0; for (const c of this.key()) s = s * 31 + c.charCodeAt(0) >>> 0; return () => { s = s + 0x6D2B79F5 >>> 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; },
+  streak() { const l = Save.get('last'); return l === this.key() || l === this.key(1) ? +Save.get('streak') || 0 : 0; },
+  done(k) { const l = Save.get('last'); if (l === k) return; Save.set('streak', l === this.key(1, k) ? (+Save.get('streak') || 0) + 1 : 1); Save.set('last', k); }, // k は遊び始めた日。夜12時をまたいでも、始めた日の分になる
+  badge() { const n = this.streak(); return n > 1 ? ' 🔥' + n : ''; },
+};

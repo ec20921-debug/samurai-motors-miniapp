@@ -103,6 +103,7 @@ function buildCity(scene, logo, ground) {
     const f = STG.roof ? 5 : rnd() < (STG.hi ? .95 : .5) ? Math.floor(rnd(6, 16) * (STG.hi ? 1.8 : 1)) : 4; building(c.clone().addScaledVector(NORM[0], 9.8), NORM[0], 19.6, 19.6, f, f > 5 ? 'tower' : 'deco', { plain: 1 });
     if (sp !== undefined) {
       const n = NORM[sp], p = c.clone().addScaledVector(n, H0 - 6); SPOTS.push({ id, n, car: p, stop: c.clone().addScaledVector(n, 32 - 4.4), yaw: Math.atan2(n.z, -n.x) });
+      if (id === '2,0') continue; // 本社の敷地（shop.js で建てる）
       const ry = Math.atan2(n.x, n.z), w = sp < 2 ? 10.6 : 9.4, P0 = B('plain', p.x, p.z), hw = sp < 2 ? 11 : 9.85, L2 = (x, y, z) => V(p.x + x * Math.cos(ry) + z * Math.sin(ry), y, p.z - x * Math.sin(ry) + z * Math.cos(ry));
       for (const a of [-1, 1]) { // 両わきの壁：木の格子・間接光・のぼり
         P0.box(p, ry, a * (hw - .05), 1.75, 0, .06, 3.5, 11.6, C(0x2a2320)); for (let q = 0; q < 26; q++) P0.box(p, ry, a * (hw - .16), 1.8, -5.6 + q * .45, .12, 3.3, .2, C(q % 3 ? 0x8a5a38 : 0x7a4c2e)); B('glow', p.x, p.z).box(p, ry, a * (hw - .16), 3.62, 0, .1, .06, 11.6, new THREE.Color(3.2, 1.9, .8));
@@ -216,7 +217,7 @@ function buildCity(scene, logo, ground) {
   // 拠点の看板
   const hq = SPOTS.find(s => s.id === '2,0'); if (hq) { const t = canvasTex(1024, 300, (x, w, h) => { x.fillStyle = '#0b0a0a'; x.fillRect(0, 0, w, h); x.drawImage(logo, 30, 14, 292, 271); x.fillStyle = '#e0b468'; x.font = '700 82px Cinzel,serif'; x.fillText('SAMURAI', 350, 135); x.fillText('MOTORS', 350, 225); x.strokeStyle = '#a8272b'; x.lineWidth = 10; x.strokeRect(5, 5, w - 10, h - 10); }); const b = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 2.8), new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(1.9, 1.9, 1.9) })); b.position.copy(hq.car).addScaledVector(hq.n, -5.7).setY(6); b.rotation.y = Math.atan2(hq.n.x, hq.n.z); scene.add(b); hq.sign = b; }
   const sl = slab.mesh(ground, false); scene.add(sl); const pg = new THREE.Mesh(new THREE.PlaneGeometry(1100, 1100).rotateX(-Math.PI / 2), ground); pg.position.set(300, 0, 160); pg.receiveShadow = true; scene.add(pg);
-  return { hide: [sl, pg, beams], hq, beams, mg, sg, things };
+  return { hide: [sl, pg, beams], hq, addCol, beams, mg, sg, things };
 }
 const ARC = []; // 回廊の場所
 // 葉のかたまり：葉の絵を貼った板を球の形に並べ、法線は外向きにそろえる
